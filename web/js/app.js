@@ -23,12 +23,17 @@ const resultadosFases = {
   ejecucion: null
 };
 
+// Estado animación AFD (Fase 2)
 let afdPasoActual = -1;
 let afdTimer = null;
 
-// Preferencias de ejecución (Fase 8)
+// Estado ejecución visual en RAM (Fase 8 / Tarea 11)
 let entradasUsuario = "3, 4, -6, 8";
 let usarOptimizado = true;
+let vmPasoActual = -1;
+let vmTimer = null;
+let vmVelocidadMs = 450;
+let vmMemoriaViva = {};
 
 function escaparHtml(texto) {
   return String(texto)
@@ -63,6 +68,7 @@ function dibujarPestanas() {
 
 function seleccionarFase(idFase) {
   detenerAnimacionAFD();
+  pausarEjecucionVisual();
   faseActiva = idFase;
   dibujarPestanas();
   renderizarContenidoFase();
@@ -352,7 +358,7 @@ function renderizarFaseOptimizacion(contenedor, fase) {
   `;
 }
 
-// ---------- FASE 7: CÓDIGO OBJETO (ENSAMBLADOR PROPIO) ----------
+// ---------- FASE 7: CÓDIGO OBJETO ----------
 
 function renderizarFaseObjeto(contenedor, fase) {
   const datos = resultadosFases.objeto;
@@ -360,15 +366,7 @@ function renderizarFaseObjeto(contenedor, fase) {
     contenedor.innerHTML = `<h2 class="titulo-fase" style="color: ${fase.color};">Fase 7: Código Objeto (Ensamblador)</h2><p class="placeholder">Presiona <strong>Compilar</strong> para generar el código ensamblador de nuestra máquina virtual.</p>`;
     return;
   }
-
-  const filas = datos.instrucciones.map(i => `
-    <tr>
-      <td><code>PC ${String(i.pc).padStart(2, "0")}</code></td>
-      <td><strong>${i.localidad}</strong></td>
-      <td><span class="badge-token tok-localidad">${i.mnemonico}</span></td>
-      <td style="text-align:left; padding-left:8px; color:#99f6e4;"><code>${escaparHtml(i.asm)}</code></td>
-    </tr>
-  `).join("");
+  const filas = datos.instrucciones.map(i => `<tr><td><code>PC ${String(i.pc).padStart(2, "0")}</code></td><td><strong>${i.localidad}</strong></td><td><span class="badge-token tok-localidad">${i.mnemonico}</span></td><td style="text-align:left; padding-left:8px; color:#99f6e4;"><code>${escaparHtml(i.asm)}</code></td></tr>`).join("");
 
   contenedor.innerHTML = `
     <h2 class="titulo-fase" style="color: ${fase.color};">Fase 7: Código Objeto (Ensamblador Propio)</h2>
@@ -388,12 +386,103 @@ function renderizarFaseObjeto(contenedor, fase) {
   `;
 }
 
-// ---------- FASE 8: EJECUCIÓN (MÁQUINA VIRTUAL) ----------
+// ---------- FASE 8: EJECUCIÓN VISUAL EN LA RAM (Tarea 11) ----------
+
+function pausarEjecucionVisual() {
+  if (vmTimer) {
+    clearInterval(vmTimer);
+    vmTimer = null;
+  }
+  const btnPlay = document.getElementById("btn-vm-play");
+  if (btnPlay) btnPlay.textContent = "▶ Reproducir en RAM";
+}
+
+function reiniciarEjecucionVisual() {
+  pausarEjecucionVisual();
+  vmPasoActual = -1;
+  const datos = resultadosFases.ejecucion;
+  vmMemoriaViva = datos && datos.datos_iniciales ? { ...datos.datos_iniciales } : {};
+  if (typeof limpiarEjecucionEditor === "function") limpiarEjecucionEditor();
+  actualizarIndicadorPasoVM();
+}
+
+function actualizarIndicadorPasoVM() {
+  const datos = resultadosFases.ejecucion;
+  const lbl = document.getElementById("lbl-paso-vm");
+  if (lbl && datos) {
+    const num = vmPasoActual >= 0 ? vmPasoActual + 1 : 0;
+    lbl.textContent = `Paso ${num} / ${datos.pasos.length}`;
+  }
+  document.querySelectorAll("#tbody-traza-vm tr.fila-traza-activa").forEach(tr => tr.classList.remove("fila-traza-activa"));
+  if (vmPasoActual >= 0) {
+    const fila = document.querySelector(`#tbody-traza-vm tr[data-paso-idx="${vmPasoActual}"]`);
+    if (fila) {
+      fila.classList.add("fila-traza-activa");
+      fila.scrollIntoView({ block: "nearest" });
+    }
+  }
+}
+
+function avanzarUnPasoVisual() {
+  const datos = resultadosFases.ejecucion;
+  if (!datos || !datos.pasos.length) return false;
+
+  if (vmPasoActual + 1 >= datos.pasos.length) {
+    pausarEjecucionVisual();
+    escribirConsola("Reproducción visual en RAM finalizada.", "ok");
+    return false;
+  }
+
+  vmPasoActual += 1;
+  const paso = datos.pasos[vmPasoActual];
+
+  if (paso.celda_modificada) {
+    vmMemoriaViva[paso.celda_modificada] = paso.valor_nuevo;
+  }
+
+  if (typeof pintarPasoEditor === "function") {
+    pintarPasoEditor(paso, vmMemoriaViva);
+  }
+
+  // Mostrar entradas y salidas en vivo en la consola
+  if (paso.entrada !== null && paso.entrada !== undefined) {
+    escribirConsola(`[Paso ${paso.paso} · Loc ${paso.localidad}] Teclado → M[${paso.celda_modificada}] = ${paso.entrada}`, "info");
+  }
+  if (paso.salida !== null && paso.salida !== undefined) {
+    escribirConsola(`[Paso ${paso.paso} · Loc ${paso.localidad}] Pantalla ← ${paso.salida}`, "ok");
+  }
+
+  actualizarIndicadorPasoVM();
+  return true;
+}
+
+function toggleReproducirVisual() {
+  const datos = resultadosFases.ejecucion;
+  if (!datos || !datos.pasos.length) return;
+
+  if (vmTimer) {
+    pausarEjecucionVisual();
+    return;
+  }
+
+  if (vmPasoActual >= datos.pasos.length - 1) {
+    reiniciarEjecucionVisual();
+  }
+
+  const btnPlay = document.getElementById("btn-vm-play");
+  if (btnPlay) btnPlay.textContent = "⏸ Pausar";
+
+  avanzarUnPasoVisual();
+  vmTimer = setInterval(() => {
+    const continuo = avanzarUnPasoVisual();
+    if (!continuo) pausarEjecucionVisual();
+  }, vmVelocidadMs);
+}
 
 function renderizarFaseEjecucion(contenedor, fase) {
   const datos = resultadosFases.ejecucion;
 
-  let resultadoHtml = `<p class="placeholder" style="margin-top:10px;">Ingresa los datos de entrada (ej. <code>3, 4, -6, 8</code>) y presiona <strong>Ejecutar VM</strong>.</p>`;
+  let resultadoHtml = `<p class="placeholder" style="margin-top:10px;">Ingresa los datos de entrada (ej. <code>3, 4, -6, 8</code>) y presiona <strong>Ejecutar VM</strong> para ver los resultados y animar la RAM paso a paso.</p>`;
 
   if (datos) {
     const erroresHtml = datos.errores.length
@@ -401,12 +490,10 @@ function renderizarFaseEjecucion(contenedor, fase) {
       : "";
 
     const salidasTexto = datos.salidas.length ? datos.salidas.join(", ") : "(sin salidas)";
-    const filasMem = Object.entries(datos.memoria).map(([loc, val]) => `
-      <tr><td><strong>${loc}</strong></td><td><code>${val}</code></td></tr>
-    `).join("");
+    const filasMem = Object.entries(datos.memoria).map(([loc, val]) => `<tr><td><strong>${loc}</strong></td><td><code>${val}</code></td></tr>`).join("");
 
-    const filasTraza = datos.pasos.map(p => `
-      <tr>
+    const filasTraza = datos.pasos.map((p, idx) => `
+      <tr data-paso-idx="${idx}" class="${idx === vmPasoActual ? "fila-traza-activa" : ""}">
         <td>${p.paso}</td>
         <td><strong>${p.localidad}</strong></td>
         <td style="text-align:left; padding-left:6px;"><code>${escaparHtml(p.asm)}</code></td>
@@ -415,6 +502,21 @@ function renderizarFaseEjecucion(contenedor, fase) {
     `).join("");
 
     resultadoHtml = `
+      <div class="barra-reproductor-vm">
+        <button id="btn-vm-play" class="btn btn-primario">▶ Reproducir en RAM</button>
+        <button id="btn-vm-paso" class="btn">⏭ Paso</button>
+        <button id="btn-vm-reset" class="btn">↺ Reiniciar RAM</button>
+        <label class="vel-vm">
+          Velocidad:
+          <select id="sel-vel-vm" class="select-vm">
+            <option value="900" ${vmVelocidadMs === 900 ? "selected" : ""}>Lento</option>
+            <option value="450" ${vmVelocidadMs === 450 ? "selected" : ""}>Normal</option>
+            <option value="180" ${vmVelocidadMs === 180 ? "selected" : ""}>Rápido</option>
+          </select>
+        </label>
+        <span id="lbl-paso-vm" class="lbl-paso-vm">Paso ${vmPasoActual >= 0 ? vmPasoActual + 1 : 0} / ${datos.pasos.length}</span>
+      </div>
+
       <div class="tarjetas-metricas" style="margin-top:10px;">
         <div class="metrica"><span>Salida (Pantalla)</span><strong style="color:var(--verde-ok)">${escaparHtml(salidasTexto)}</strong></div>
         <div class="metrica"><span>Pasos ejecutados</span><strong>${datos.total_pasos}</strong></div>
@@ -424,16 +526,16 @@ function renderizarFaseEjecucion(contenedor, fase) {
       <div class="comparador-doble">
         <div class="caja-codigo">
           <div class="cabecera-caja">TRAZA DE EJECUCIÓN (${datos.total_pasos} pasos)</div>
-          <div class="scroll-tabla" style="max-height: 260px;">
+          <div class="scroll-tabla" style="max-height: 220px;">
             <table class="tabla-fase">
               <thead><tr><th>Paso</th><th>Loc</th><th>Instrucción</th><th>Efecto</th></tr></thead>
-              <tbody>${filasTraza}</tbody>
+              <tbody id="tbody-traza-vm">${filasTraza}</tbody>
             </table>
           </div>
         </div>
         <div class="caja-codigo">
           <div class="cabecera-caja">MEMORIA FINAL (DATOS)</div>
-          <div class="scroll-tabla" style="max-height: 260px;">
+          <div class="scroll-tabla" style="max-height: 220px;">
             <table class="tabla-fase">
               <thead><tr><th>Loc</th><th>Valor final</th></tr></thead>
               <tbody>${filasMem}</tbody>
@@ -445,7 +547,7 @@ function renderizarFaseEjecucion(contenedor, fase) {
   }
 
   contenedor.innerHTML = `
-    <h2 class="titulo-fase" style="color: ${fase.color};">Fase 8: Ejecución (Máquina Virtual Propia)</h2>
+    <h2 class="titulo-fase" style="color: ${fase.color};">Fase 8: Ejecución Visual en la RAM</h2>
     <div class="panel-controles-vm">
       <div class="campo-entradas">
         <label for="input-entradas-vm">Entradas de teclado (separadas por coma o espacio):</label>
@@ -455,22 +557,37 @@ function renderizarFaseEjecucion(contenedor, fase) {
         <input id="chk-optimizado" type="checkbox" ${usarOptimizado ? "checked" : ""}>
         Usar código optimizado
       </label>
-      <button id="btn-ejecutar-vm" class="btn btn-primario">▶ Ejecutar VM</button>
+      <button id="btn-ejecutar-vm" class="btn btn-primario">⚡ Ejecutar VM</button>
     </div>
     ${resultadoHtml}
   `;
 
-  document.getElementById("input-entradas-vm").addEventListener("input", (e) => {
-    entradasUsuario = e.target.value;
-  });
-  document.getElementById("chk-optimizado").addEventListener("change", (e) => {
-    usarOptimizado = e.target.checked;
-  });
+  document.getElementById("input-entradas-vm").addEventListener("input", (e) => { entradasUsuario = e.target.value; });
+  document.getElementById("chk-optimizado").addEventListener("change", (e) => { usarOptimizado = e.target.checked; });
   document.getElementById("btn-ejecutar-vm").addEventListener("click", ejecutarMaquinaVirtual);
+
+  if (datos) {
+    document.getElementById("btn-vm-play").addEventListener("click", toggleReproducirVisual);
+    document.getElementById("btn-vm-paso").addEventListener("click", () => {
+      pausarEjecucionVisual();
+      avanzarUnPasoVisual();
+    });
+    document.getElementById("btn-vm-reset").addEventListener("click", reiniciarEjecucionVisual);
+    document.getElementById("sel-vel-vm").addEventListener("change", (e) => {
+      vmVelocidadMs = parseInt(e.target.value, 10);
+      if (vmTimer) {
+        pausarEjecucionVisual();
+        toggleReproducirVisual();
+      }
+    });
+  }
 }
 
 async function ejecutarMaquinaVirtual() {
+  pausarEjecucionVisual();
+  if (typeof limpiarEjecucionEditor === "function") limpiarEjecucionEditor();
   if (typeof materializarFantasmas === "function") materializarFantasmas();
+
   const fuente = typeof generarCodigoFuente === "function" ? generarCodigoFuente() : "";
   const optParam = usarOptimizado ? "1" : "0";
   const entParam = encodeURIComponent(entradasUsuario);
@@ -478,7 +595,6 @@ async function ejecutarMaquinaVirtual() {
   escribirConsola(`Ejecutando Máquina Virtual (${usarOptimizado ? "optimizado" : "sin optimizar"}) con entradas [${entradasUsuario}]...`, "info");
 
   try {
-    // Actualizamos también Fase 7 según el modo elegido
     const rObj = await fetch(`/api/generar-objeto?optimizado=${optParam}`, {
       method: "POST",
       headers: { "Content-Type": "text/plain; charset=utf-8" },
@@ -494,12 +610,14 @@ async function ejecutarMaquinaVirtual() {
     });
     const dEj = await rEj.json();
     resultadosFases.ejecucion = dEj;
+    vmPasoActual = -1;
+    vmMemoriaViva = dEj.datos_iniciales ? { ...dEj.datos_iniciales } : {};
 
     if (!dEj.ok) {
       dEj.errores.forEach(e => escribirConsola(`Error en ejecución [Loc ${e.localidad}]: ${e.mensaje}`, "error"));
     } else {
       escribirConsola(
-        `Ejecución OK (${dEj.total_pasos} pasos, ${dEj.optimizado ? "optimizado" : "sin optimizar"}). Salida: [${dEj.salidas.join(", ")}]`,
+        `Ejecución lista (${dEj.total_pasos} pasos). Salida: [${dEj.salidas.join(", ")}]. Usa "Reproducir en RAM" o "Paso" para verlo animado.`,
         "ok"
       );
     }
@@ -513,6 +631,8 @@ async function ejecutarMaquinaVirtual() {
 
 async function compilarTodo() {
   detenerAnimacionAFD();
+  pausarEjecucionVisual();
+  if (typeof limpiarEjecucionEditor === "function") limpiarEjecucionEditor();
   if (typeof limpiarErroresEditor === "function") limpiarErroresEditor();
   if (typeof limpiarOptimizadasEditor === "function") limpiarOptimizadasEditor();
   if (typeof materializarFantasmas === "function") materializarFantasmas();
@@ -529,14 +649,12 @@ async function compilarTodo() {
   escribirConsola("Iniciando compilación...", "info");
 
   try {
-    // Fase 1: Preprocesamiento
     const r1 = await fetch("/api/preprocesar", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
     const d1 = await r1.json();
     resultadosFases.preprocesamiento = d1;
     if (!d1.ok) { escribirConsola(`Error en Preprocesamiento: ${d1.error || "desconocido"}`, "error"); renderizarContenidoFase(); return; }
     escribirConsola(`Fase 1 (Preprocesamiento) OK: ${d1.estadisticas.lineas_resultado} líneas limpias.`, "ok");
 
-    // Fase 2: Léxico
     const r2 = await fetch("/api/analizar-lexico", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
     const d2 = await r2.json();
     resultadosFases.lexico = d2;
@@ -549,7 +667,6 @@ async function compilarTodo() {
     }
     escribirConsola(`Fase 2 (Léxico) OK: ${d2.tokens.filter(t => t.tipo !== "FIN_LINEA").length} tokens.`, "ok");
 
-    // Fase 3: Sintáctico
     const r3 = await fetch("/api/analizar-sintactico", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
     const d3 = await r3.json();
     resultadosFases.sintactico = d3;
@@ -561,7 +678,6 @@ async function compilarTodo() {
     }
     escribirConsola(`Fase 3 (Sintáctico) OK: ${d3.lineas.length} nodos construidos.`, "ok");
 
-    // Fase 4: Semántico
     const r4 = await fetch("/api/analizar-semantico", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
     const d4 = await r4.json();
     resultadosFases.semantico = d4;
@@ -574,14 +690,12 @@ async function compilarTodo() {
     }
     escribirConsola(`Fase 4 (Semántico) OK: ${d4.instrucciones.length} instrucciones válidas.`, "ok");
 
-    // Fase 5: Código Intermedio
     const r5 = await fetch("/api/generar-intermedio", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
     const d5 = await r5.json();
     resultadosFases.intermedio = d5;
     if (!d5.ok) { escribirConsola("Compilación detenida en Fase 5 (Intermedio).", "error"); seleccionarFase("intermedio"); return; }
     escribirConsola(`Fase 5 (Intermedio) OK: ${d5.total} cuádruplas generadas.`, "ok");
 
-    // Fase 6: Optimización
     const r6 = await fetch("/api/optimizar", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
     const d6 = await r6.json();
     resultadosFases.optimizacion = d6;
@@ -589,7 +703,6 @@ async function compilarTodo() {
     if (typeof marcarOptimizadasEnEditor === "function") marcarOptimizadasEnEditor(d6.localidades_eliminadas);
     escribirConsola(`Fase 6 (Optimización) OK: ${d6.estadisticas.antes} → ${d6.estadisticas.despues} cuádruplas.`, "ok");
 
-    // Fase 7: Código Objeto
     const r7 = await fetch(`/api/generar-objeto?optimizado=${usarOptimizado ? "1" : "0"}`, {
       method: "POST",
       headers: { "Content-Type": "text/plain; charset=utf-8" },

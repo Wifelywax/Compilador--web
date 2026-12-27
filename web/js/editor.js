@@ -658,3 +658,91 @@ function marcarOptimizadasEnEditor(localidadesEliminadas) {
     }
   });
 }
+
+// ---------- TAREA 11: Ejecución visual en la misma RAM ----------
+
+function limpiarEjecucionEditor() {
+  // Quitar resaltado de instrucción actual
+  document.querySelectorAll("#tbody-instrucciones tr.fila-ejecutando").forEach(tr => {
+    tr.classList.remove("fila-ejecutando");
+  });
+
+  // Quitar filas dinámicas creadas en ejecución (ej. 007, 008, 009 del vector)
+  document.querySelectorAll("#tbody-datos tr[data-dinamica='1']").forEach(tr => tr.remove());
+
+  // Restaurar los valores originales del modelo de datos en la tabla
+  modeloDatos.forEach((dato, idx) => {
+    const loc = pad3(idx);
+    const fila = document.querySelector(`#tbody-datos tr[data-loc="${loc}"]`);
+    if (fila) {
+      const inp = fila.querySelector("input");
+      if (inp) inp.value = dato.valor;
+      fila.classList.remove("celda-cambio-vm");
+    }
+  });
+}
+
+function insertarORefrescarDatoDinamico(loc, valor) {
+  const tbody = document.getElementById("tbody-datos");
+  if (!tbody) return null;
+
+  let fila = tbody.querySelector(`tr[data-loc="${loc}"]`);
+  if (!fila) {
+    // Crear fila dinámica e insertarla en orden numérico de localidad
+    fila = document.createElement("tr");
+    fila.className = "fila-ram-dinamica";
+    fila.dataset.loc = loc;
+    fila.dataset.dinamica = "1";
+    fila.innerHTML = `
+      <td class="celda-loc">${loc}</td>
+      <td><input class="celda-input num" type="text" value="${valor}" readonly></td>
+      <td><input class="celda-input" type="text" value="creada en ejecución (vector/datos)" readonly></td>
+      <td class="celda-acciones"></td>
+    `;
+
+    const locNum = parseInt(loc, 10);
+    const filasExistentes = Array.from(tbody.querySelectorAll("tr"));
+    const siguiente = filasExistentes.find(f => parseInt(f.dataset.loc, 10) > locNum);
+    if (siguiente) {
+      tbody.insertBefore(fila, siguiente);
+    } else {
+      tbody.appendChild(fila);
+    }
+  } else {
+    const inp = fila.querySelector("input");
+    if (inp) inp.value = String(valor);
+  }
+  return fila;
+}
+
+function pintarPasoEditor(paso, memoriaEstado) {
+  // 1. Actualizar valores de toda la memoria conocida hasta este paso
+  Object.entries(memoriaEstado).forEach(([loc, val]) => {
+    const fila = document.querySelector(`#tbody-datos tr[data-loc="${loc}"]`);
+    if (fila) {
+      const inp = fila.querySelector("input");
+      if (inp) inp.value = String(val);
+    }
+  });
+
+  // 2. Resaltar instrucción actual con flecha y scroll suave
+  document.querySelectorAll("#tbody-instrucciones tr.fila-ejecutando").forEach(tr => {
+    tr.classList.remove("fila-ejecutando");
+  });
+  const filaInst = document.querySelector(`#tbody-instrucciones tr[data-loc="${paso.localidad}"]`);
+  if (filaInst) {
+    filaInst.classList.add("fila-ejecutando");
+    filaInst.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  // 3. Si el paso modificó una celda de datos, crearla si no existe y hacer destello
+  if (paso.celda_modificada) {
+    const filaDato = insertarORefrescarDatoDinamico(paso.celda_modificada, paso.valor_nuevo);
+    if (filaDato) {
+      filaDato.classList.remove("celda-cambio-vm");
+      void filaDato.offsetWidth; // reinicia la animación CSS
+      filaDato.classList.add("celda-cambio-vm");
+      filaDato.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }
+}

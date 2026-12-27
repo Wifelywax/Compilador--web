@@ -694,3 +694,99 @@ tr.fila-seleccionada .btn-fila { opacity: 1; }
   padding-bottom: 6px;
   cursor: pointer;
 }
+
+/* ===== TAREA 11: EJECUCIÓN VISUAL EN LA RAM ===== */
+.barra-reproductor-vm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: #1a0d2e;
+  border: 1px solid var(--acento-fuerte);
+  border-radius: 5px;
+}
+
+.vel-vm {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--texto-suave);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.select-vm {
+  background: #0d0714;
+  border: 1px solid var(--borde);
+  color: var(--texto);
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  padding: 4px 6px;
+  border-radius: 4px;
+}
+
+.lbl-paso-vm {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--acento);
+}
+
+/* Fila de instrucción actualmente ejecutándose en la RAM */
+.fila-ejecutando td {
+  background: rgba(147, 51, 234, 0.32) !important;
+  border-top-color: #e879f9 !important;
+  border-bottom-color: #e879f9 !important;
+  animation: pulso-inst 0.9s ease infinite alternate;
+}
+
+.fila-ejecutando .celda-loc {
+  background: #7e22ce !important;
+  color: #ffffff !important;
+}
+
+.fila-ejecutando .celda-loc::before {
+  content: "▶ ";
+  color: #34d399;
+}
+
+@keyframes pulso-inst {
+  from { box-shadow: inset 0 0 6px rgba(232, 121, 249, 0.25); }
+  to   { box-shadow: inset 0 0 14px rgba(232, 121, 249, 0.55); }
+}
+
+/* Filas dinámicas que nacen al escribir en el vector (007, 008, 009...) */
+.fila-ram-dinamica {
+  animation: aparecer-fila 0.35s ease;
+}
+.fila-ram-dinamica td {
+  background: #1c1030 !important;
+}
+.fila-ram-dinamica .celda-loc {
+  color: #34d399 !important;
+}
+
+@keyframes aparecer-fila {
+  from { opacity: 0; transform: translateX(-10px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+/* Destello en la celda de datos que acaba de cambiar */
+.celda-cambio-vm td {
+  animation: destello-vm 0.65s ease;
+}
+
+@keyframes destello-vm {
+  0%   { background: rgba(52, 211, 153, 0.55) !important; }
+  100% { background: #1c1030; }
+}
+
+/* Fila activa en la tabla de traza de la Fase 8 */
+.fila-traza-activa td {
+  background: rgba(192, 132, 252, 0.24) !important;
+  color: #ffffff;
+  font-weight: 600;
+}
