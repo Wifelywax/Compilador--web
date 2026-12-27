@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Compilador Didáctico · Mini IDE RAM</title>
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <!-- Barra superior -->
+  <header class="barra-superior">
+    <div class="marca">
+      <span class="led-estado" id="led-estado" title="Estado del servidor"></span>
+      <h1>RAM-COMP <span class="subtitulo">// Compilador de 8 Fases</span></h1>
+    </div>
+    <div class="acciones-globales">
+      <button id="btn-ejemplo" class="btn btn-secundario">Cargar ejemplo</button>
+      <button id="btn-compilar" class="btn btn-primario">Compilar</button>
+    </div>
+  </header>
+
+  <!-- Área principal: Editor (izquierda) + Fases (derecha) -->
+  <main class="contenedor-principal">
+    <!-- Panel izquierdo: Editor RAM -->
+    <section class="panel panel-editor">
+      <div class="cabecera-panel">
+        <span class="etiqueta-chip">MÓDULO RAM · EDITOR</span>
+        <span class="pines">||||||||</span>
+      </div>
+      <div id="cuerpo-editor" class="cuerpo-panel">
+        <p class="placeholder">Aquí irá la tabla de Datos (000–099) e Instrucciones (100+) en la Tarea 2.</p>
+      </div>
+    </section>
+
+    <!-- Panel derecho: 8 pestañas -->
+    <section class="panel panel-fases">
+      <nav id="barra-pestanas" class="barra-pestanas" aria-label="Fases del compilador"></nav>
+      <div id="contenido-fase" class="cuerpo-panel contenido-fase"></div>
+    </section>
+  </main>
+
+  <!-- Consola inferior -->
+  <footer class="panel panel-consola">
+    <div class="cabecera-panel">
+      <span class="etiqueta-chip">CONSOLA / E-S</span>
+      <button id="btn-limpiar-consola" class="btn-mini">Limpiar</button>
+    </div>
+    <div id="consola-salida" class="consola-salida"></div>
+  </footer>
+
+  <script src="js/app.js"></script>
+  <script src="js/editor.js"></script>
+</body>
+</html>
