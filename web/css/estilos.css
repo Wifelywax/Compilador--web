@@ -573,3 +573,25 @@ tr.fila-seleccionada .btn-fila { opacity: 1; }
 
 .valor-nodo { color: var(--texto); }
 .linea-nodo { color: var(--texto-suave); font-size: 0.68rem; margin-left: 6px; }
+
+/* ===== FASE 4: CELDA CON ERROR EN EL EDITOR (Tarea 7) ===== */
+.celda-error {
+  background: rgba(251, 113, 133, 0.28) !important;
+  outline: 1.5px solid var(--rojo-err);
+  outline-offset: -1px;
+}
+.celda-error .celda-input {
+  color: #ffe4e6 !important;
+  font-weight: 700;
+}
+
+/* ===== FASE 4: CELDA CON ERROR EN EL EDITOR (Tarea 7) ===== */
+.celda-error {
+  background: rgba(251, 113, 133, 0.28) !important;
+  outline: 1.5px solid var(--rojo-err);
+  outline-offset: -1px;
+}
+.celda-error .celda-input {
+  color: #ffe4e6 !important;
+  font-weight: 700;
+}

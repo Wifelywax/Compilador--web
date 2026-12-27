@@ -5,6 +5,8 @@ from http.server import HTTPServer, SimpleHTTPRequestHandler
 from compilador.preprocesamiento import preprocesar
 from compilador.lexico import analizar_lexico
 from compilador.sintactico import analizar_sintactico
+from compilador.semantico import analizar_semantico
+from compilador.intermedio import generar_intermedio
 
 PUERTO = 8000
 CARPETA_WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -39,6 +41,14 @@ class ManejadorCompilador(SimpleHTTPRequestHandler):
 
         if self.path == "/api/analizar-sintactico":
             self.responder_json(analizar_sintactico(cuerpo_texto))
+            return
+
+        if self.path == "/api/analizar-semantico":
+            self.responder_json(analizar_semantico(cuerpo_texto))
+            return
+
+        if self.path == "/api/generar-intermedio":
+            self.responder_json(generar_intermedio(cuerpo_texto))
             return
 
         self.responder_json({"ok": False, "error": f"Ruta no encontrada: {self.path}"}, codigo=404)

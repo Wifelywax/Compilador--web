@@ -603,3 +603,38 @@ document.addEventListener("DOMContentLoaded", () => {
   renderizarEditor();
   document.getElementById("btn-ejemplo").addEventListener("click", cargarEjemplo);
 });
+
+// ---------- TAREA 7: Resaltar celdas exactas con error ----------
+
+function limpiarErroresEditor() {
+  document.querySelectorAll(".celda-error").forEach(el => {
+    el.classList.remove("celda-error");
+    el.removeAttribute("data-error-msg");
+  });
+}
+
+function marcarErroresEnEditor(errores) {
+  limpiarErroresEditor();
+  if (!Array.isArray(errores)) return;
+
+  errores.forEach(err => {
+    if (!err.localidad) return;
+    const fila = document.querySelector(`tr[data-loc="${err.localidad}"]`);
+    if (!fila) return;
+
+    const campos = Array.isArray(err.campos) && err.campos.length ? err.campos : ["s", "o"];
+    campos.forEach(campo => {
+      let input = fila.querySelector(`input[data-campo="${campo}"]`);
+      if (!input && campo === "valor") {
+        input = fila.querySelector("input");
+      }
+      if (input) {
+        const td = input.closest("td");
+        if (td) {
+          td.classList.add("celda-error");
+          td.title = `${err.mensaje} Sugerencia: ${err.sugerencia || ""}`;
+        }
+      }
+    });
+  });
+}

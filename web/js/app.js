@@ -15,10 +15,11 @@ let faseActiva = FASES[0].id;
 const resultadosFases = {
   preprocesamiento: null,
   lexico: null,
-  sintactico: null
+  sintactico: null,
+  semantico: null,
+  intermedio: null
 };
 
-// Estado de la animación del AFD (Fase 2)
 let afdPasoActual = -1;
 let afdTimer = null;
 
@@ -64,18 +65,11 @@ function renderizarContenidoFase() {
   const fase = FASES.find(f => f.id === faseActiva);
   const contenedor = document.getElementById("contenido-fase");
 
-  if (faseActiva === "preprocesamiento") {
-    renderizarFasePreprocesamiento(contenedor, fase);
-    return;
-  }
-  if (faseActiva === "lexico") {
-    renderizarFaseLexico(contenedor, fase);
-    return;
-  }
-  if (faseActiva === "sintactico") {
-    renderizarFaseSintactico(contenedor, fase);
-    return;
-  }
+  if (faseActiva === "preprocesamiento") { renderizarFasePreprocesamiento(contenedor, fase); return; }
+  if (faseActiva === "lexico")           { renderizarFaseLexico(contenedor, fase); return; }
+  if (faseActiva === "sintactico")       { renderizarFaseSintactico(contenedor, fase); return; }
+  if (faseActiva === "semantico")        { renderizarFaseSemantico(contenedor, fase); return; }
+  if (faseActiva === "intermedio")       { renderizarFaseIntermedio(contenedor, fase); return; }
 
   contenedor.innerHTML = `
     <h2 class="titulo-fase" style="color: ${fase.color};">
@@ -96,7 +90,6 @@ function renderizarFasePreprocesamiento(contenedor, fase) {
     `;
     return;
   }
-
   const est = datos.estadisticas;
   contenedor.innerHTML = `
     <h2 class="titulo-fase" style="color: ${fase.color};">Fase 1: Preprocesamiento</h2>
@@ -123,59 +116,30 @@ function renderizarFasePreprocesamiento(contenedor, fase) {
 // ---------- FASE 2: LÉXICO (AFD ANIMADO) ----------
 
 function detenerAnimacionAFD() {
-  if (afdTimer) {
-    clearInterval(afdTimer);
-    afdTimer = null;
-  }
+  if (afdTimer) { clearInterval(afdTimer); afdTimer = null; }
 }
 
 function construirDiagramaAFD(tabla) {
   const pos = {
-    q0:    { x: 75,  y: 120 },
-    q1:    { x: 205, y: 55  },
-    q2:    { x: 335, y: 55  },
-    q3:    { x: 465, y: 55  },
-    q4:    { x: 595, y: 55  },
-    q5:    { x: 250, y: 185 },
-    q_err: { x: 465, y: 185 }
+    q0: { x: 75, y: 120 }, q1: { x: 205, y: 55 }, q2: { x: 335, y: 55 },
+    q3: { x: 465, y: 55 }, q4: { x: 595, y: 55 }, q5: { x: 250, y: 185 }, q_err: { x: 465, y: 185 }
   };
-
   let aristasSvg = "";
   const trans = tabla.transiciones;
 
   Object.keys(trans).forEach(origen => {
     Object.entries(trans[origen]).forEach(([clase, destino]) => {
       if (!destino || !pos[origen] || !pos[destino]) return;
-      const p1 = pos[origen];
-      const p2 = pos[destino];
+      const p1 = pos[origen], p2 = pos[destino];
       const idArista = `arista-${origen}-${destino}-${clase}`;
-
       if (origen === destino) {
-        const cx = p1.x;
-        const cy = p1.y - 26;
-        aristasSvg += `
-          <g class="afd-arista" id="${idArista}">
-            <path d="M ${cx - 10} ${cy} C ${cx - 28} ${cy - 34}, ${cx + 28} ${cy - 34}, ${cx + 10} ${cy}" fill="none" marker-end="url(#flecha-afd)"/>
-            <text x="${cx}" y="${cy - 28}" text-anchor="middle">${clase}</text>
-          </g>
-        `;
+        const cx = p1.x, cy = p1.y - 26;
+        aristasSvg += `<g class="afd-arista" id="${idArista}"><path d="M ${cx - 10} ${cy} C ${cx - 28} ${cy - 34}, ${cx + 28} ${cy - 34}, ${cx + 10} ${cy}" fill="none" marker-end="url(#flecha-afd)"/><text x="${cx}" y="${cy - 28}" text-anchor="middle">${clase}</text></g>`;
       } else {
-        const dx = p2.x - p1.x;
-        const dy = p2.y - p1.y;
-        const dist = Math.hypot(dx, dy) || 1;
-        const r = 27;
-        const x1 = p1.x + (dx / dist) * r;
-        const y1 = p1.y + (dy / dist) * r;
-        const x2 = p2.x - (dx / dist) * (r + 4);
-        const y2 = p2.y - (dy / dist) * (r + 4);
-        const mx = (x1 + x2) / 2;
-        const my = (y1 + y2) / 2 - 7;
-        aristasSvg += `
-          <g class="afd-arista" id="${idArista}">
-            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#flecha-afd)"/>
-            <text x="${mx}" y="${my}" text-anchor="middle">${clase}</text>
-          </g>
-        `;
+        const dx = p2.x - p1.x, dy = p2.y - p1.y, dist = Math.hypot(dx, dy) || 1, r = 27;
+        const x1 = p1.x + (dx / dist) * r, y1 = p1.y + (dy / dist) * r;
+        const x2 = p2.x - (dx / dist) * (r + 4), y2 = p2.y - (dy / dist) * (r + 4);
+        aristasSvg += `<g class="afd-arista" id="${idArista}"><line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" marker-end="url(#flecha-afd)"/><text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 7}" text-anchor="middle">${clase}</text></g>`;
       }
     });
   });
@@ -184,37 +148,18 @@ function construirDiagramaAFD(tabla) {
   Object.entries(tabla.estados).forEach(([id, info]) => {
     const p = pos[id];
     if (!p) return;
-    nodosSvg += `
-      <g class="afd-nodo ${id === "q_err" ? "nodo-error" : ""}" id="nodo-${id}">
-        <circle cx="${p.x}" cy="${p.y}" r="25" class="circulo-ext"/>
-        ${info.aceptacion ? `<circle cx="${p.x}" cy="${p.y}" r="20" class="circulo-int"/>` : ""}
-        <text x="${p.x}" y="${p.y + 4}" text-anchor="middle" class="texto-estado">${id}</text>
-        <text x="${p.x}" y="${p.y + 39}" text-anchor="middle" class="subtexto-estado">${info.token || "Inicio"}</text>
-      </g>
-    `;
+    nodosSvg += `<g class="afd-nodo ${id === "q_err" ? "nodo-error" : ""}" id="nodo-${id}"><circle cx="${p.x}" cy="${p.y}" r="25" class="circulo-ext"/>${info.aceptacion ? `<circle cx="${p.x}" cy="${p.y}" r="20" class="circulo-int"/>` : ""}<text x="${p.x}" y="${p.y + 4}" text-anchor="middle" class="texto-estado">${id}</text><text x="${p.x}" y="${p.y + 39}" text-anchor="middle" class="subtexto-estado">${info.token || "Inicio"}</text></g>`;
   });
 
-  return `
-    <svg viewBox="0 0 670 240" class="svg-afd" aria-label="Diagrama AFD">
-      <defs>
-        <marker id="flecha-afd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-          <path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/>
-        </marker>
-      </defs>
-      ${aristasSvg}
-      ${nodosSvg}
-    </svg>
-  `;
+  return `<svg viewBox="0 0 670 240" class="svg-afd"><defs><marker id="flecha-afd" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#8b5cf6"/></marker></defs>${aristasSvg}${nodosSvg}</svg>`;
 }
 
 function actualizarVisualAFD() {
   const datos = resultadosFases.lexico;
   if (!datos) return;
   const pasos = datos.pasos;
-
   document.querySelectorAll(".afd-nodo.activo").forEach(n => n.classList.remove("activo"));
   document.querySelectorAll(".afd-arista.activa").forEach(a => a.classList.remove("activa"));
-
   const visor = document.getElementById("afd-visor-paso");
   if (!visor) return;
 
@@ -223,55 +168,33 @@ function actualizarVisualAFD() {
     visor.textContent = `Paso 0 / ${pasos.length} — Listo en estado inicial q0.`;
     return;
   }
-
   const p = pasos[afdPasoActual];
   document.getElementById(`nodo-${p.hacia}`)?.classList.add("activo");
   document.getElementById(`arista-${p.desde}-${p.hacia}-${p.clase}`)?.classList.add("activa");
-
-  visor.innerHTML = `
-    <strong>Paso ${afdPasoActual + 1} / ${pasos.length}</strong> ·
-    Línea ${p.linea}, Col ${p.col} ·
-    Carácter: <code>${escaparHtml(p.char === " " ? "␣" : p.char)}</code> (${p.clase}) ·
-    <code>${p.desde} → ${p.hacia}</code> ·
-    <span class="accion-afd">${escaparHtml(p.accion)}</span>
-  `;
+  visor.innerHTML = `<strong>Paso ${afdPasoActual + 1} / ${pasos.length}</strong> · Línea ${p.linea}, Col ${p.col} · Carácter: <code>${escaparHtml(p.char === " " ? "␣" : p.char)}</code> (${p.clase}) · <code>${p.desde} → ${p.hacia}</code> · <span class="accion-afd">${escaparHtml(p.accion)}</span>`;
 }
 
 function renderizarFaseLexico(contenedor, fase) {
   const datos = resultadosFases.lexico;
   if (!datos) {
-    contenedor.innerHTML = `
-      <h2 class="titulo-fase" style="color: ${fase.color};">Fase 2: Análisis Léxico (AFD)</h2>
-      <p class="placeholder">Presiona <strong>Compilar</strong> para ejecutar el autómata finito determinista y ver los tokens.</p>
-    `;
+    contenedor.innerHTML = `<h2 class="titulo-fase" style="color: ${fase.color};">Fase 2: Análisis Léxico (AFD)</h2><p class="placeholder">Presiona <strong>Compilar</strong> para ejecutar el autómata finito determinista.</p>`;
     return;
   }
-
   const tokensVisibles = datos.tokens.filter(t => t.tipo !== "FIN_LINEA");
   const filasTrans = Object.entries(datos.tabla.transiciones).map(([est, mapa]) => {
     const info = datos.tabla.estados[est];
     const celdas = datos.tabla.clases.map(c => `<td>${mapa[c] || "—"}</td>`).join("");
     return `<tr><td><strong>${est}</strong></td>${celdas}<td>${info.token || "—"}</td></tr>`;
   }).join("");
-
-  const filasTokens = tokensVisibles.map((t, idx) => `
-    <tr class="${t.tipo === "ERROR" ? "fila-token-error" : ""}">
-      <td>${idx + 1}</td>
-      <td><span class="badge-token tok-${t.tipo.toLowerCase()}">${t.tipo}</span></td>
-      <td><code>${escaparHtml(t.lexema)}</code></td>
-      <td>L${t.linea}:C${t.columna}</td>
-    </tr>
-  `).join("");
+  const filasTokens = tokensVisibles.map((t, idx) => `<tr class="${t.tipo === "ERROR" ? "fila-token-error" : ""}"><td>${idx + 1}</td><td><span class="badge-token tok-${t.tipo.toLowerCase()}">${t.tipo}</span></td><td><code>${escaparHtml(t.lexema)}</code></td><td>L${t.linea}:C${t.columna}</td></tr>`).join("");
 
   contenedor.innerHTML = `
     <h2 class="titulo-fase" style="color: ${fase.color};">Fase 2: Análisis Léxico (AFD)</h2>
-
     <div class="tarjetas-metricas">
       <div class="metrica"><span>Tokens</span><strong>${tokensVisibles.length}</strong></div>
       <div class="metrica"><span>Pasos AFD</span><strong>${datos.pasos.length}</strong></div>
       <div class="metrica"><span>Errores léxicos</span><strong style="color:${datos.errores.length ? "var(--rojo-err)" : "var(--verde-ok)"}">${datos.errores.length}</strong></div>
     </div>
-
     <div class="caja-afd">
       <div class="cabecera-caja">
         <span>DIAGRAMA AFD (generado desde la tabla de transiciones)</span>
@@ -284,213 +207,218 @@ function renderizarFaseLexico(contenedor, fase) {
       ${construirDiagramaAFD(datos.tabla)}
       <div id="afd-visor-paso" class="afd-visor-paso"></div>
     </div>
-
     <div class="comparador-doble" style="margin-top: 10px;">
-      <div class="caja-codigo">
-        <div class="cabecera-caja">TABLA DE TRANSICIONES</div>
-        <div class="scroll-tabla">
-          <table class="tabla-fase">
-            <thead>
-              <tr><th>Estado</th><th>DÍGITO</th><th>SIGNO</th><th>ESPACIO</th><th>OTRO</th><th>Emite</th></tr>
-            </thead>
-            <tbody>${filasTrans}</tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="caja-codigo">
-        <div class="cabecera-caja">TOKENS GENERADOS (${tokensVisibles.length})</div>
-        <div class="scroll-tabla">
-          <table class="tabla-fase">
-            <thead>
-              <tr><th>#</th><th>Tipo</th><th>Lexema</th><th>Pos</th></tr>
-            </thead>
-            <tbody>${filasTokens}</tbody>
-          </table>
-        </div>
-      </div>
+      <div class="caja-codigo"><div class="cabecera-caja">TABLA DE TRANSICIONES</div><div class="scroll-tabla"><table class="tabla-fase"><thead><tr><th>Estado</th><th>DÍGITO</th><th>SIGNO</th><th>ESPACIO</th><th>OTRO</th><th>Emite</th></tr></thead><tbody>${filasTrans}</tbody></table></div></div>
+      <div class="caja-codigo"><div class="cabecera-caja">TOKENS GENERADOS (${tokensVisibles.length})</div><div class="scroll-tabla"><table class="tabla-fase"><thead><tr><th>#</th><th>Tipo</th><th>Lexema</th><th>Pos</th></tr></thead><tbody>${filasTokens}</tbody></table></div></div>
     </div>
   `;
-
   actualizarVisualAFD();
-
-  document.getElementById("btn-afd-paso").addEventListener("click", () => {
-    detenerAnimacionAFD();
-    if (afdPasoActual < datos.pasos.length - 1) {
-      afdPasoActual += 1;
-      actualizarVisualAFD();
-    }
-  });
-
-  document.getElementById("btn-afd-reset").addEventListener("click", () => {
-    detenerAnimacionAFD();
-    afdPasoActual = -1;
-    actualizarVisualAFD();
-  });
-
+  document.getElementById("btn-afd-paso").addEventListener("click", () => { detenerAnimacionAFD(); if (afdPasoActual < datos.pasos.length - 1) { afdPasoActual += 1; actualizarVisualAFD(); } });
+  document.getElementById("btn-afd-reset").addEventListener("click", () => { detenerAnimacionAFD(); afdPasoActual = -1; actualizarVisualAFD(); });
   const btnPlay = document.getElementById("btn-afd-play");
   btnPlay.addEventListener("click", () => {
-    if (afdTimer) {
-      detenerAnimacionAFD();
-      btnPlay.textContent = "▶ Reproducir";
-      return;
-    }
+    if (afdTimer) { detenerAnimacionAFD(); btnPlay.textContent = "▶ Reproducir"; return; }
     if (afdPasoActual >= datos.pasos.length - 1) afdPasoActual = -1;
     btnPlay.textContent = "⏸ Pausar";
     afdTimer = setInterval(() => {
-      if (afdPasoActual < datos.pasos.length - 1) {
-        afdPasoActual += 1;
-        actualizarVisualAFD();
-      } else {
-        detenerAnimacionAFD();
-        btnPlay.textContent = "▶ Reproducir";
-      }
+      if (afdPasoActual < datos.pasos.length - 1) { afdPasoActual += 1; actualizarVisualAFD(); }
+      else { detenerAnimacionAFD(); btnPlay.textContent = "▶ Reproducir"; }
     }, 180);
   });
 }
 
-// ---------- FASE 3: SINTÁCTICO (GRAMÁTICA + ÁRBOL DESPLEGABLE) ----------
+// ---------- FASE 3: SINTÁCTICO ----------
 
 function construirHtmlArbol(nodo, abiertoPorDefecto = false) {
   const tieneHijos = Array.isArray(nodo.hijos) && nodo.hijos.length > 0;
   const claseTipo = `nodo-${nodo.tipo.toLowerCase()}`;
-  const etiqueta = `
-    <span class="etiqueta-nodo ${claseTipo}">${escaparHtml(nodo.tipo)}</span>
-    ${nodo.valor !== undefined ? `<span class="valor-nodo">${escaparHtml(nodo.valor)}</span>` : ""}
-    ${nodo.linea ? `<span class="linea-nodo">L${nodo.linea}</span>` : ""}
-  `;
-
-  if (!tieneHijos) {
-    return `<div class="hoja-arbol">${etiqueta}</div>`;
-  }
-
+  const etiqueta = `<span class="etiqueta-nodo ${claseTipo}">${escaparHtml(nodo.tipo)}</span>${nodo.valor !== undefined ? `<span class="valor-nodo">${escaparHtml(nodo.valor)}</span>` : ""}${nodo.linea ? `<span class="linea-nodo">L${nodo.linea}</span>` : ""}`;
+  if (!tieneHijos) return `<div class="hoja-arbol">${etiqueta}</div>`;
   const hijosHtml = nodo.hijos.map(h => construirHtmlArbol(h, false)).join("");
-  return `
-    <details class="rama-arbol" ${abiertoPorDefecto ? "open" : ""}>
-      <summary>${etiqueta}</summary>
-      <div class="hijos-arbol">${hijosHtml}</div>
-    </details>
-  `;
+  return `<details class="rama-arbol" ${abiertoPorDefecto ? "open" : ""}><summary>${etiqueta}</summary><div class="hijos-arbol">${hijosHtml}</div></details>`;
 }
 
 function renderizarFaseSintactico(contenedor, fase) {
   const datos = resultadosFases.sintactico;
   if (!datos) {
-    contenedor.innerHTML = `
-      <h2 class="titulo-fase" style="color: ${fase.color};">Fase 3: Análisis Sintáctico</h2>
-      <p class="placeholder">Presiona <strong>Compilar</strong> para generar el árbol sintáctico con el parser descendente recursivo.</p>
-    `;
+    contenedor.innerHTML = `<h2 class="titulo-fase" style="color: ${fase.color};">Fase 3: Análisis Sintáctico</h2><p class="placeholder">Presiona <strong>Compilar</strong> para generar el árbol sintáctico.</p>`;
     return;
   }
-
   const totalDatos = datos.lineas.filter(l => l.clase === "DATO").length;
   const totalInst = datos.lineas.filter(l => l.clase === "INSTRUCCION").length;
-
-  const erroresHtml = datos.errores.length
-    ? `<div class="caja-errores">${datos.errores.map(e => `<div>• <strong>Línea ${e.linea}:</strong> ${escaparHtml(e.mensaje)}</div>`).join("")}</div>`
-    : "";
+  const erroresHtml = datos.errores.length ? `<div class="caja-errores">${datos.errores.map(e => `<div>• <strong>Línea ${e.linea}:</strong> ${escaparHtml(e.mensaje)}</div>`).join("")}</div>` : "";
 
   contenedor.innerHTML = `
     <h2 class="titulo-fase" style="color: ${fase.color};">Fase 3: Análisis Sintáctico (Descendente Recursivo)</h2>
-
     <div class="tarjetas-metricas">
       <div class="metrica"><span>Datos</span><strong>${totalDatos}</strong></div>
       <div class="metrica"><span>Instrucciones</span><strong>${totalInst}</strong></div>
       <div class="metrica"><span>Errores sintácticos</span><strong style="color:${datos.errores.length ? "var(--rojo-err)" : "var(--verde-ok)"}">${datos.errores.length}</strong></div>
     </div>
-
     ${erroresHtml}
-
-    <div class="caja-codigo" style="margin-bottom: 10px;">
-      <div class="cabecera-caja">GRAMÁTICA LIBRE DE CONTEXTO (BNF)</div>
-      <pre class="pre-codigo codigo-limpio" style="max-height: 155px;">${escaparHtml(datos.gramatica)}</pre>
-    </div>
-
+    <div class="caja-codigo" style="margin-bottom: 10px;"><div class="cabecera-caja">GRAMÁTICA LIBRE DE CONTEXTO (BNF)</div><pre class="pre-codigo codigo-limpio" style="max-height: 155px;">${escaparHtml(datos.gramatica)}</pre></div>
     <div class="caja-codigo">
-      <div class="cabecera-caja">
-        <span>ÁRBOL SINTÁCTICO DESPLEGABLE</span>
-        <div class="controles-afd">
-          <button id="btn-arbol-abrir" class="btn-mini">Expandir todo</button>
-          <button id="btn-arbol-cerrar" class="btn-mini">Colapsar todo</button>
-        </div>
-      </div>
-      <div id="contenedor-arbol" class="contenedor-arbol">
-        ${construirHtmlArbol(datos.arbol, true)}
+      <div class="cabecera-caja"><span>ÁRBOL SINTÁCTICO DESPLEGABLE</span><div class="controles-afd"><button id="btn-arbol-abrir" class="btn-mini">Expandir todo</button><button id="btn-arbol-cerrar" class="btn-mini">Colapsar todo</button></div></div>
+      <div id="contenedor-arbol" class="contenedor-arbol">${construirHtmlArbol(datos.arbol, true)}</div>
+    </div>
+  `;
+  document.getElementById("btn-arbol-abrir").addEventListener("click", () => document.querySelectorAll("#contenedor-arbol details").forEach(d => d.open = true));
+  document.getElementById("btn-arbol-cerrar").addEventListener("click", () => document.querySelectorAll("#contenedor-arbol details").forEach((d, i) => d.open = (i === 0)));
+}
+
+// ---------- FASE 4: SEMÁNTICO ----------
+
+function renderizarFaseSemantico(contenedor, fase) {
+  const datos = resultadosFases.semantico;
+  if (!datos) {
+    contenedor.innerHTML = `<h2 class="titulo-fase" style="color: ${fase.color};">Fase 4: Análisis Semántico</h2><p class="placeholder">Presiona <strong>Compilar</strong> para validar operaciones, memoria y saltos.</p>`;
+    return;
+  }
+  const erroresHtml = datos.errores.length
+    ? `<div class="caja-errores">${datos.errores.map(e => `<div style="margin-bottom: 4px;">• <strong>[Loc ${escaparHtml(e.localidad || "—")}]</strong> ${escaparHtml(e.mensaje)}${e.sugerencia ? `<br><span style="color:#fde68a; margin-left:12px;">Sugerencia: ${escaparHtml(e.sugerencia)}</span>` : ""}</div>`).join("")}</div>`
+    : "";
+  const filasInst = datos.instrucciones.map(i => `<tr><td><strong>${i.localidad}</strong></td><td><span class="badge-token ${i.salto ? "tok-signo" : "tok-localidad"}">${i.op} ${i.operacion}</span></td><td style="text-align:left; padding-left:8px;">${escaparHtml(i.descripcion)}</td></tr>`).join("");
+  const filasMem = datos.uso_memoria.map(m => `<tr><td><strong>${m.localidad}</strong></td><td>${m.valor_inicial}</td><td>${m.declarada ? "Declarada" : "Implícita"}</td><td>${m.lecturas}</td><td>${m.escrituras}</td></tr>`).join("");
+
+  contenedor.innerHTML = `
+    <h2 class="titulo-fase" style="color: ${fase.color};">Fase 4: Análisis Semántico</h2>
+    <div class="tarjetas-metricas">
+      <div class="metrica"><span>Instrucciones válidas</span><strong>${datos.instrucciones.length}</strong></div>
+      <div class="metrica"><span>Celdas de memoria usadas</span><strong>${datos.uso_memoria.length}</strong></div>
+      <div class="metrica"><span>Errores semánticos</span><strong style="color:${datos.errores.length ? "var(--rojo-err)" : "var(--verde-ok)"}">${datos.errores.length}</strong></div>
+    </div>
+    ${erroresHtml}
+    <div class="comparador-doble">
+      <div class="caja-codigo"><div class="cabecera-caja">INSTRUCCIONES ANOTADAS</div><div class="scroll-tabla" style="max-height: 310px;"><table class="tabla-fase"><thead><tr><th>Loc</th><th>Operación</th><th>Significado</th></tr></thead><tbody>${filasInst}</tbody></table></div></div>
+      <div class="caja-codigo"><div class="cabecera-caja">USO DE MEMORIA (ÁREA DE DATOS)</div><div class="scroll-tabla" style="max-height: 310px;"><table class="tabla-fase"><thead><tr><th>Loc</th><th>Inicial</th><th>Estado</th><th>Lect.</th><th>Escr.</th></tr></thead><tbody>${filasMem}</tbody></table></div></div>
+    </div>
+  `;
+}
+
+// ---------- FASE 5: CÓDIGO INTERMEDIO (CUÁDRUPLAS) ----------
+
+function renderizarFaseIntermedio(contenedor, fase) {
+  const datos = resultadosFases.intermedio;
+  if (!datos) {
+    contenedor.innerHTML = `
+      <h2 class="titulo-fase" style="color: ${fase.color};">Fase 5: Código Intermedio (Cuádruplas)</h2>
+      <p class="placeholder">Presiona <strong>Compilar</strong> para generar las cuádruplas de tres direcciones.</p>
+    `;
+    return;
+  }
+
+  const filas = datos.cuadruplas.map(c => `
+    <tr>
+      <td>${c.indice}</td>
+      <td><strong>${c.localidad}</strong></td>
+      <td><span class="badge-token tok-entero">${c.operador}</span></td>
+      <td>${c.arg1}</td>
+      <td>${c.arg2}</td>
+      <td><strong>${c.resultado}</strong></td>
+      <td style="text-align:left; padding-left:8px; color:#e9d5ff;"><code>${escaparHtml(c.tac)}</code></td>
+    </tr>
+  `).join("");
+
+  contenedor.innerHTML = `
+    <h2 class="titulo-fase" style="color: ${fase.color};">Fase 5: Código Intermedio (Cuádruplas)</h2>
+    <div class="tarjetas-metricas">
+      <div class="metrica"><span>Total cuádruplas</span><strong>${datos.total}</strong></div>
+      <div class="metrica"><span>Formato IR</span><strong>(Op, Arg1, Arg2, Res)</strong></div>
+    </div>
+    <div class="caja-codigo">
+      <div class="cabecera-caja">TABLA DE CUÁDRUPLAS Y CÓDIGO DE TRES DIRECCIONES</div>
+      <div class="scroll-tabla" style="max-height: 390px;">
+        <table class="tabla-fase">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Loc</th>
+              <th>Operador</th>
+              <th>Arg1</th>
+              <th>Arg2</th>
+              <th>Resultado</th>
+              <th>Tres Direcciones (TAC)</th>
+            </tr>
+          </thead>
+          <tbody>${filas}</tbody>
+        </table>
       </div>
     </div>
   `;
-
-  document.getElementById("btn-arbol-abrir").addEventListener("click", () => {
-    document.querySelectorAll("#contenedor-arbol details").forEach(d => d.open = true);
-  });
-  document.getElementById("btn-arbol-cerrar").addEventListener("click", () => {
-    const todos = document.querySelectorAll("#contenedor-arbol details");
-    todos.forEach((d, idx) => d.open = (idx === 0));
-  });
 }
 
 // ---------- PIPELINE DE COMPILACIÓN ----------
 
 async function compilarTodo() {
   detenerAnimacionAFD();
-  if (typeof materializarFantasmas === "function") {
-    materializarFantasmas();
-  }
+  if (typeof limpiarErroresEditor === "function") limpiarErroresEditor();
+  if (typeof materializarFantasmas === "function") materializarFantasmas();
+
+  // Limpiar fases posteriores al recompilar
+  resultadosFases.lexico = null;
+  resultadosFases.sintactico = null;
+  resultadosFases.semantico = null;
+  resultadosFases.intermedio = null;
 
   const fuente = typeof generarCodigoFuente === "function" ? generarCodigoFuente() : "";
   escribirConsola("Iniciando compilación...", "info");
 
   try {
     // Fase 1: Preprocesamiento
-    const r1 = await fetch("/api/preprocesar", {
-      method: "POST",
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
-      body: fuente
-    });
+    const r1 = await fetch("/api/preprocesar", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
     const d1 = await r1.json();
     resultadosFases.preprocesamiento = d1;
-    if (!d1.ok) {
-      escribirConsola(`Error en Preprocesamiento: ${d1.error || "desconocido"}`, "error");
-      renderizarContenidoFase();
-      return;
-    }
+    if (!d1.ok) { escribirConsola(`Error en Preprocesamiento: ${d1.error || "desconocido"}`, "error"); renderizarContenidoFase(); return; }
     escribirConsola(`Fase 1 (Preprocesamiento) OK: ${d1.estadisticas.lineas_resultado} líneas limpias.`, "ok");
 
     // Fase 2: Léxico
-    const r2 = await fetch("/api/analizar-lexico", {
-      method: "POST",
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
-      body: fuente
-    });
+    const r2 = await fetch("/api/analizar-lexico", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
     const d2 = await r2.json();
     resultadosFases.lexico = d2;
     afdPasoActual = -1;
-
     if (!d2.ok) {
       d2.errores.forEach(e => escribirConsola(`Error léxico: ${e.mensaje}`, "error"));
       escribirConsola("Compilación detenida en Fase 2 (Léxico).", "error");
       seleccionarFase("lexico");
       return;
     }
-    const cantTokens = d2.tokens.filter(t => t.tipo !== "FIN_LINEA").length;
-    escribirConsola(`Fase 2 (Léxico) OK: ${cantTokens} tokens reconocidos en ${d2.pasos.length} pasos.`, "ok");
+    escribirConsola(`Fase 2 (Léxico) OK: ${d2.tokens.filter(t => t.tipo !== "FIN_LINEA").length} tokens.`, "ok");
 
     // Fase 3: Sintáctico
-    const r3 = await fetch("/api/analizar-sintactico", {
-      method: "POST",
-      headers: { "Content-Type": "text/plain; charset=utf-8" },
-      body: fuente
-    });
+    const r3 = await fetch("/api/analizar-sintactico", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
     const d3 = await r3.json();
     resultadosFases.sintactico = d3;
-
     if (!d3.ok) {
       d3.errores.forEach(e => escribirConsola(`Error sintáctico (L${e.linea}): ${e.mensaje}`, "error"));
       escribirConsola("Compilación detenida en Fase 3 (Sintáctico).", "error");
       seleccionarFase("sintactico");
       return;
     }
-    escribirConsola(`Fase 3 (Sintáctico) OK: ${d3.lineas.length} nodos construidos en el árbol.`, "ok");
+    escribirConsola(`Fase 3 (Sintáctico) OK: ${d3.lineas.length} nodos construidos.`, "ok");
+
+    // Fase 4: Semántico
+    const r4 = await fetch("/api/analizar-semantico", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
+    const d4 = await r4.json();
+    resultadosFases.semantico = d4;
+    if (!d4.ok) {
+      if (typeof marcarErroresEnEditor === "function") marcarErroresEnEditor(d4.errores);
+      d4.errores.forEach(e => escribirConsola(`Error semántico [Loc ${e.localidad}]: ${e.mensaje}`, "error"));
+      escribirConsola("Compilación detenida en Fase 4 (Semántico). Revisa las celdas marcadas en rojo.", "error");
+      seleccionarFase("semantico");
+      return;
+    }
+    escribirConsola(`Fase 4 (Semántico) OK: ${d4.instrucciones.length} instrucciones válidas.`, "ok");
+
+    // Fase 5: Código Intermedio
+    const r5 = await fetch("/api/generar-intermedio", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
+    const d5 = await r5.json();
+    resultadosFases.intermedio = d5;
+    if (!d5.ok) {
+      escribirConsola("Compilación detenida en Fase 5 (Intermedio).", "error");
+      seleccionarFase("intermedio");
+      return;
+    }
+    escribirConsola(`Fase 5 (Intermedio) OK: ${d5.total} cuádruplas generadas.`, "ok");
 
     renderizarContenidoFase();
   } catch (err) {
