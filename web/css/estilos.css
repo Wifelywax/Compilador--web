@@ -513,3 +513,63 @@ tr.fila-seleccionada .btn-fila { opacity: 1; }
 .tok-signo     { background: rgba(244, 114, 182, 0.2); color: #f9a8d4; }
 .tok-error     { background: rgba(251, 113, 133, 0.25); color: var(--rojo-err); }
 .fila-token-error td { background: rgba(251, 113, 133, 0.1); }
+
+/* ===== FASE 3: SINTÁCTICO / ÁRBOL DESPLEGABLE (Tarea 6) ===== */
+.caja-errores {
+  background: rgba(251, 113, 133, 0.12);
+  border: 1px solid var(--rojo-err);
+  border-radius: 5px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: #fecdd3;
+  line-height: 1.5;
+}
+
+.contenedor-arbol {
+  padding: 10px 12px;
+  max-height: 290px;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+
+.rama-arbol summary {
+  cursor: pointer;
+  padding: 3px 4px;
+  border-radius: 4px;
+  list-style-position: inside;
+}
+.rama-arbol summary:hover { background: rgba(192, 132, 252, 0.12); }
+
+.hijos-arbol {
+  margin-left: 18px;
+  padding-left: 10px;
+  border-left: 1px dashed var(--borde);
+}
+
+.hoja-arbol { padding: 2px 4px; }
+
+.etiqueta-nodo {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  margin-right: 6px;
+}
+.nodo-programa    { background: rgba(192, 132, 252, 0.25); color: #e9d5ff; }
+.nodo-dato        { background: rgba(56, 189, 248, 0.2);   color: #7dd3fc; }
+.nodo-delimitador { background: rgba(240, 171, 252, 0.25); color: #f0abfc; }
+.nodo-instruccion { background: rgba(244, 114, 182, 0.2);  color: #f9a8d4; }
+.nodo-error       { background: rgba(251, 113, 133, 0.28); color: #fda4af; }
+.nodo-localidad, .nodo-op1, .nodo-op2, .nodo-op3 {
+  background: rgba(167, 139, 250, 0.16); color: #c4b5fd;
+}
+.nodo-signo, .nodo-codigo, .nodo-valor {
+  background: rgba(52, 211, 153, 0.16); color: #6ee7b7;
+}
+
+.valor-nodo { color: var(--texto); }
+.linea-nodo { color: var(--texto-suave); font-size: 0.68rem; margin-left: 6px; }

@@ -14,7 +14,8 @@ let faseActiva = FASES[0].id;
 
 const resultadosFases = {
   preprocesamiento: null,
-  lexico: null
+  lexico: null,
+  sintactico: null
 };
 
 // Estado de la animación del AFD (Fase 2)
@@ -71,6 +72,10 @@ function renderizarContenidoFase() {
     renderizarFaseLexico(contenedor, fase);
     return;
   }
+  if (faseActiva === "sintactico") {
+    renderizarFaseSintactico(contenedor, fase);
+    return;
+  }
 
   contenedor.innerHTML = `
     <h2 class="titulo-fase" style="color: ${fase.color};">
@@ -125,7 +130,6 @@ function detenerAnimacionAFD() {
 }
 
 function construirDiagramaAFD(tabla) {
-  // Posiciones fijas para que el grafo generado desde la tabla sea siempre claro
   const pos = {
     q0:    { x: 75,  y: 120 },
     q1:    { x: 205, y: 55  },
@@ -147,7 +151,6 @@ function construirDiagramaAFD(tabla) {
       const idArista = `arista-${origen}-${destino}-${clase}`;
 
       if (origen === destino) {
-        // Bucle sobre el mismo estado
         const cx = p1.x;
         const cy = p1.y - 26;
         aristasSvg += `
@@ -346,6 +349,86 @@ function renderizarFaseLexico(contenedor, fase) {
   });
 }
 
+// ---------- FASE 3: SINTÁCTICO (GRAMÁTICA + ÁRBOL DESPLEGABLE) ----------
+
+function construirHtmlArbol(nodo, abiertoPorDefecto = false) {
+  const tieneHijos = Array.isArray(nodo.hijos) && nodo.hijos.length > 0;
+  const claseTipo = `nodo-${nodo.tipo.toLowerCase()}`;
+  const etiqueta = `
+    <span class="etiqueta-nodo ${claseTipo}">${escaparHtml(nodo.tipo)}</span>
+    ${nodo.valor !== undefined ? `<span class="valor-nodo">${escaparHtml(nodo.valor)}</span>` : ""}
+    ${nodo.linea ? `<span class="linea-nodo">L${nodo.linea}</span>` : ""}
+  `;
+
+  if (!tieneHijos) {
+    return `<div class="hoja-arbol">${etiqueta}</div>`;
+  }
+
+  const hijosHtml = nodo.hijos.map(h => construirHtmlArbol(h, false)).join("");
+  return `
+    <details class="rama-arbol" ${abiertoPorDefecto ? "open" : ""}>
+      <summary>${etiqueta}</summary>
+      <div class="hijos-arbol">${hijosHtml}</div>
+    </details>
+  `;
+}
+
+function renderizarFaseSintactico(contenedor, fase) {
+  const datos = resultadosFases.sintactico;
+  if (!datos) {
+    contenedor.innerHTML = `
+      <h2 class="titulo-fase" style="color: ${fase.color};">Fase 3: Análisis Sintáctico</h2>
+      <p class="placeholder">Presiona <strong>Compilar</strong> para generar el árbol sintáctico con el parser descendente recursivo.</p>
+    `;
+    return;
+  }
+
+  const totalDatos = datos.lineas.filter(l => l.clase === "DATO").length;
+  const totalInst = datos.lineas.filter(l => l.clase === "INSTRUCCION").length;
+
+  const erroresHtml = datos.errores.length
+    ? `<div class="caja-errores">${datos.errores.map(e => `<div>• <strong>Línea ${e.linea}:</strong> ${escaparHtml(e.mensaje)}</div>`).join("")}</div>`
+    : "";
+
+  contenedor.innerHTML = `
+    <h2 class="titulo-fase" style="color: ${fase.color};">Fase 3: Análisis Sintáctico (Descendente Recursivo)</h2>
+
+    <div class="tarjetas-metricas">
+      <div class="metrica"><span>Datos</span><strong>${totalDatos}</strong></div>
+      <div class="metrica"><span>Instrucciones</span><strong>${totalInst}</strong></div>
+      <div class="metrica"><span>Errores sintácticos</span><strong style="color:${datos.errores.length ? "var(--rojo-err)" : "var(--verde-ok)"}">${datos.errores.length}</strong></div>
+    </div>
+
+    ${erroresHtml}
+
+    <div class="caja-codigo" style="margin-bottom: 10px;">
+      <div class="cabecera-caja">GRAMÁTICA LIBRE DE CONTEXTO (BNF)</div>
+      <pre class="pre-codigo codigo-limpio" style="max-height: 155px;">${escaparHtml(datos.gramatica)}</pre>
+    </div>
+
+    <div class="caja-codigo">
+      <div class="cabecera-caja">
+        <span>ÁRBOL SINTÁCTICO DESPLEGABLE</span>
+        <div class="controles-afd">
+          <button id="btn-arbol-abrir" class="btn-mini">Expandir todo</button>
+          <button id="btn-arbol-cerrar" class="btn-mini">Colapsar todo</button>
+        </div>
+      </div>
+      <div id="contenedor-arbol" class="contenedor-arbol">
+        ${construirHtmlArbol(datos.arbol, true)}
+      </div>
+    </div>
+  `;
+
+  document.getElementById("btn-arbol-abrir").addEventListener("click", () => {
+    document.querySelectorAll("#contenedor-arbol details").forEach(d => d.open = true);
+  });
+  document.getElementById("btn-arbol-cerrar").addEventListener("click", () => {
+    const todos = document.querySelectorAll("#contenedor-arbol details");
+    todos.forEach((d, idx) => d.open = (idx === 0));
+  });
+}
+
 // ---------- PIPELINE DE COMPILACIÓN ----------
 
 async function compilarTodo() {
@@ -391,6 +474,23 @@ async function compilarTodo() {
     }
     const cantTokens = d2.tokens.filter(t => t.tipo !== "FIN_LINEA").length;
     escribirConsola(`Fase 2 (Léxico) OK: ${cantTokens} tokens reconocidos en ${d2.pasos.length} pasos.`, "ok");
+
+    // Fase 3: Sintáctico
+    const r3 = await fetch("/api/analizar-sintactico", {
+      method: "POST",
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      body: fuente
+    });
+    const d3 = await r3.json();
+    resultadosFases.sintactico = d3;
+
+    if (!d3.ok) {
+      d3.errores.forEach(e => escribirConsola(`Error sintáctico (L${e.linea}): ${e.mensaje}`, "error"));
+      escribirConsola("Compilación detenida en Fase 3 (Sintáctico).", "error");
+      seleccionarFase("sintactico");
+      return;
+    }
+    escribirConsola(`Fase 3 (Sintáctico) OK: ${d3.lineas.length} nodos construidos en el árbol.`, "ok");
 
     renderizarContenidoFase();
   } catch (err) {
