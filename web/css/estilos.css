@@ -595,3 +595,54 @@ tr.fila-seleccionada .btn-fila { opacity: 1; }
   color: #ffe4e6 !important;
   font-weight: 700;
 }
+
+/* ===== FASE 6: OPTIMIZACIÓN (Tarea 9) ===== */
+.lista-motivos {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 150px;
+  overflow: auto;
+}
+
+.item-motivo {
+  background: #170c26;
+  border: 1px solid var(--borde);
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+}
+
+.texto-motivo {
+  color: var(--texto-suave);
+  margin-top: 4px;
+  font-size: 0.72rem;
+}
+
+.caja-ok {
+  background: rgba(52, 211, 153, 0.12);
+  border: 1px solid var(--verde-ok);
+  border-radius: 5px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: #a7f3d0;
+}
+
+.fila-eliminada td {
+  background: rgba(251, 113, 133, 0.12);
+  color: #fda4af;
+  text-decoration: line-through;
+  opacity: 0.75;
+}
+
+/* Filas del editor eliminadas por la optimización */
+.fila-optimizada td {
+  opacity: 0.42;
+}
+.fila-optimizada .celda-input {
+  text-decoration: line-through;
+}

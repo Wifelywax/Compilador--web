@@ -17,7 +17,8 @@ const resultadosFases = {
   lexico: null,
   sintactico: null,
   semantico: null,
-  intermedio: null
+  intermedio: null,
+  optimizacion: null
 };
 
 let afdPasoActual = -1;
@@ -70,6 +71,7 @@ function renderizarContenidoFase() {
   if (faseActiva === "sintactico")       { renderizarFaseSintactico(contenedor, fase); return; }
   if (faseActiva === "semantico")        { renderizarFaseSemantico(contenedor, fase); return; }
   if (faseActiva === "intermedio")       { renderizarFaseIntermedio(contenedor, fase); return; }
+  if (faseActiva === "optimizacion")     { renderizarFaseOptimizacion(contenedor, fase); return; }
 
   contenedor.innerHTML = `
     <h2 class="titulo-fase" style="color: ${fase.color};">
@@ -84,10 +86,7 @@ function renderizarContenidoFase() {
 function renderizarFasePreprocesamiento(contenedor, fase) {
   const datos = resultadosFases.preprocesamiento;
   if (!datos) {
-    contenedor.innerHTML = `
-      <h2 class="titulo-fase" style="color: ${fase.color};">Fase 1: Preprocesamiento</h2>
-      <p class="placeholder">Presiona <strong>Compilar</strong> para limpiar comentarios, líneas vacías y espacios sobrantes.</p>
-    `;
+    contenedor.innerHTML = `<h2 class="titulo-fase" style="color: ${fase.color};">Fase 1: Preprocesamiento</h2><p class="placeholder">Presiona <strong>Compilar</strong> para limpiar comentarios, líneas vacías y espacios sobrantes.</p>`;
     return;
   }
   const est = datos.estadisticas;
@@ -101,14 +100,8 @@ function renderizarFasePreprocesamiento(contenedor, fase) {
       <div class="metrica"><span>Espacios reducidos</span><strong>${est.espacios_reducidos}</strong></div>
     </div>
     <div class="comparador-doble">
-      <div class="caja-codigo">
-        <div class="cabecera-caja">ANTES (Código fuente del editor)</div>
-        <pre class="pre-codigo">${escaparHtml(datos.antes || "(vacío)")}</pre>
-      </div>
-      <div class="caja-codigo">
-        <div class="cabecera-caja">DESPUÉS (Listo para Fase 2: Léxico)</div>
-        <pre class="pre-codigo codigo-limpio">${escaparHtml(datos.despues || "(vacío)")}</pre>
-      </div>
+      <div class="caja-codigo"><div class="cabecera-caja">ANTES (Código fuente del editor)</div><pre class="pre-codigo">${escaparHtml(datos.antes || "(vacío)")}</pre></div>
+      <div class="caja-codigo"><div class="cabecera-caja">DESPUÉS (Listo para Fase 2: Léxico)</div><pre class="pre-codigo codigo-limpio">${escaparHtml(datos.despues || "(vacío)")}</pre></div>
     </div>
   `;
 }
@@ -295,29 +288,15 @@ function renderizarFaseSemantico(contenedor, fase) {
   `;
 }
 
-// ---------- FASE 5: CÓDIGO INTERMEDIO (CUÁDRUPLAS) ----------
+// ---------- FASE 5: CÓDIGO INTERMEDIO ----------
 
 function renderizarFaseIntermedio(contenedor, fase) {
   const datos = resultadosFases.intermedio;
   if (!datos) {
-    contenedor.innerHTML = `
-      <h2 class="titulo-fase" style="color: ${fase.color};">Fase 5: Código Intermedio (Cuádruplas)</h2>
-      <p class="placeholder">Presiona <strong>Compilar</strong> para generar las cuádruplas de tres direcciones.</p>
-    `;
+    contenedor.innerHTML = `<h2 class="titulo-fase" style="color: ${fase.color};">Fase 5: Código Intermedio (Cuádruplas)</h2><p class="placeholder">Presiona <strong>Compilar</strong> para generar las cuádruplas de tres direcciones.</p>`;
     return;
   }
-
-  const filas = datos.cuadruplas.map(c => `
-    <tr>
-      <td>${c.indice}</td>
-      <td><strong>${c.localidad}</strong></td>
-      <td><span class="badge-token tok-entero">${c.operador}</span></td>
-      <td>${c.arg1}</td>
-      <td>${c.arg2}</td>
-      <td><strong>${c.resultado}</strong></td>
-      <td style="text-align:left; padding-left:8px; color:#e9d5ff;"><code>${escaparHtml(c.tac)}</code></td>
-    </tr>
-  `).join("");
+  const filas = datos.cuadruplas.map(c => `<tr><td>${c.indice}</td><td><strong>${c.localidad}</strong></td><td><span class="badge-token tok-entero">${c.operador}</span></td><td>${c.arg1}</td><td>${c.arg2}</td><td><strong>${c.resultado}</strong></td><td style="text-align:left; padding-left:8px; color:#e9d5ff;"><code>${escaparHtml(c.tac)}</code></td></tr>`).join("");
 
   contenedor.innerHTML = `
     <h2 class="titulo-fase" style="color: ${fase.color};">Fase 5: Código Intermedio (Cuádruplas)</h2>
@@ -329,19 +308,88 @@ function renderizarFaseIntermedio(contenedor, fase) {
       <div class="cabecera-caja">TABLA DE CUÁDRUPLAS Y CÓDIGO DE TRES DIRECCIONES</div>
       <div class="scroll-tabla" style="max-height: 390px;">
         <table class="tabla-fase">
-          <thead>
-            <tr>
-              <th>#</th>
-              <th>Loc</th>
-              <th>Operador</th>
-              <th>Arg1</th>
-              <th>Arg2</th>
-              <th>Resultado</th>
-              <th>Tres Direcciones (TAC)</th>
-            </tr>
-          </thead>
+          <thead><tr><th>#</th><th>Loc</th><th>Operador</th><th>Arg1</th><th>Arg2</th><th>Resultado</th><th>Tres Direcciones (TAC)</th></tr></thead>
           <tbody>${filas}</tbody>
         </table>
+      </div>
+    </div>
+  `;
+}
+
+// ---------- FASE 6: OPTIMIZACIÓN ----------
+
+function renderizarFaseOptimizacion(contenedor, fase) {
+  const datos = resultadosFases.optimizacion;
+  if (!datos) {
+    contenedor.innerHTML = `<h2 class="titulo-fase" style="color: ${fase.color};">Fase 6: Optimización</h2><p class="placeholder">Presiona <strong>Compilar</strong> para ejecutar el análisis de flujo (código inalcanzable y asignaciones muertas).</p>`;
+    return;
+  }
+
+  const est = datos.estadisticas;
+  const setElim = new Set(datos.localidades_eliminadas);
+  const reduccion = est.antes ? Math.round((est.eliminadas / est.antes) * 100) : 0;
+
+  const motivosHtml = datos.eliminadas.length
+    ? `<div class="caja-codigo" style="margin-bottom: 10px;">
+        <div class="cabecera-caja">CAMBIOS REALIZADOS Y MOTIVO (${datos.eliminadas.length})</div>
+        <div class="lista-motivos">
+          ${datos.eliminadas.map(e => `
+            <div class="item-motivo">
+              <span class="badge-token tok-error">Loc ${e.localidad}</span>
+              <span class="badge-token tok-signo">${escaparHtml(e.tipo)}</span>
+              <code>${escaparHtml(e.tac)}</code>
+              <div class="texto-motivo">${escaparHtml(e.motivo)}</div>
+            </div>
+          `).join("")}
+        </div>
+      </div>`
+    : `<div class="caja-ok">No se encontraron instrucciones muertas ni código inalcanzable. El programa ya estaba óptimo.</div>`;
+
+  const filasAntes = datos.antes.map(c => `
+    <tr class="${setElim.has(c.localidad) ? "fila-eliminada" : ""}">
+      <td><strong>${c.localidad}</strong></td>
+      <td>${c.operador}</td>
+      <td style="text-align:left; padding-left:6px;"><code>${escaparHtml(c.tac)}</code></td>
+    </tr>
+  `).join("");
+
+  const filasDespues = datos.despues.map(c => `
+    <tr>
+      <td><strong>${c.localidad}</strong></td>
+      <td>${c.operador}</td>
+      <td style="text-align:left; padding-left:6px; color:#bbf7d0;"><code>${escaparHtml(c.tac)}</code></td>
+    </tr>
+  `).join("");
+
+  contenedor.innerHTML = `
+    <h2 class="titulo-fase" style="color: ${fase.color};">Fase 6: Optimización (Análisis de Flujo)</h2>
+    <div class="tarjetas-metricas">
+      <div class="metrica"><span>Antes</span><strong>${est.antes}</strong></div>
+      <div class="metrica"><span>Después</span><strong style="color:var(--verde-ok)">${est.despues}</strong></div>
+      <div class="metrica"><span>Eliminadas</span><strong style="color:#f0abfc">${est.eliminadas}</strong></div>
+      <div class="metrica"><span>Reducción</span><strong>${reduccion}%</strong></div>
+    </div>
+
+    ${motivosHtml}
+
+    <div class="comparador-doble">
+      <div class="caja-codigo">
+        <div class="cabecera-caja">ANTES (${est.antes} cuádruplas)</div>
+        <div class="scroll-tabla" style="max-height: 250px;">
+          <table class="tabla-fase">
+            <thead><tr><th>Loc</th><th>Op</th><th>Instrucción</th></tr></thead>
+            <tbody>${filasAntes}</tbody>
+          </table>
+        </div>
+      </div>
+      <div class="caja-codigo">
+        <div class="cabecera-caja">DESPUÉS (${est.despues} cuádruplas)</div>
+        <div class="scroll-tabla" style="max-height: 250px;">
+          <table class="tabla-fase">
+            <thead><tr><th>Loc</th><th>Op</th><th>Instrucción</th></tr></thead>
+            <tbody>${filasDespues}</tbody>
+          </table>
+        </div>
       </div>
     </div>
   `;
@@ -352,13 +400,14 @@ function renderizarFaseIntermedio(contenedor, fase) {
 async function compilarTodo() {
   detenerAnimacionAFD();
   if (typeof limpiarErroresEditor === "function") limpiarErroresEditor();
+  if (typeof limpiarOptimizadasEditor === "function") limpiarOptimizadasEditor();
   if (typeof materializarFantasmas === "function") materializarFantasmas();
 
-  // Limpiar fases posteriores al recompilar
   resultadosFases.lexico = null;
   resultadosFases.sintactico = null;
   resultadosFases.semantico = null;
   resultadosFases.intermedio = null;
+  resultadosFases.optimizacion = null;
 
   const fuente = typeof generarCodigoFuente === "function" ? generarCodigoFuente() : "";
   escribirConsola("Iniciando compilación...", "info");
@@ -413,12 +462,21 @@ async function compilarTodo() {
     const r5 = await fetch("/api/generar-intermedio", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
     const d5 = await r5.json();
     resultadosFases.intermedio = d5;
-    if (!d5.ok) {
-      escribirConsola("Compilación detenida en Fase 5 (Intermedio).", "error");
-      seleccionarFase("intermedio");
-      return;
-    }
+    if (!d5.ok) { escribirConsola("Compilación detenida en Fase 5 (Intermedio).", "error"); seleccionarFase("intermedio"); return; }
     escribirConsola(`Fase 5 (Intermedio) OK: ${d5.total} cuádruplas generadas.`, "ok");
+
+    // Fase 6: Optimización
+    const r6 = await fetch("/api/optimizar", { method: "POST", headers: { "Content-Type": "text/plain; charset=utf-8" }, body: fuente });
+    const d6 = await r6.json();
+    resultadosFases.optimizacion = d6;
+    if (!d6.ok) { escribirConsola("Compilación detenida en Fase 6 (Optimización).", "error"); seleccionarFase("optimizacion"); return; }
+    if (typeof marcarOptimizadasEnEditor === "function") {
+      marcarOptimizadasEnEditor(d6.localidades_eliminadas);
+    }
+    escribirConsola(
+      `Fase 6 (Optimización) OK: ${d6.estadisticas.antes} → ${d6.estadisticas.despues} cuádruplas (${d6.estadisticas.eliminadas} eliminadas).`,
+      "ok"
+    );
 
     renderizarContenidoFase();
   } catch (err) {

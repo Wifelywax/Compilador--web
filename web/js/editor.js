@@ -638,3 +638,23 @@ function marcarErroresEnEditor(errores) {
     });
   });
 }
+// ---------- TAREA 9: Atenuar filas eliminadas por la optimización ----------
+
+function limpiarOptimizadasEditor() {
+  document.querySelectorAll(".fila-optimizada").forEach(tr => {
+    tr.classList.remove("fila-optimizada");
+    tr.removeAttribute("title");
+  });
+}
+
+function marcarOptimizadasEnEditor(localidadesEliminadas) {
+  limpiarOptimizadasEditor();
+  if (!Array.isArray(localidadesEliminadas)) return;
+  localidadesEliminadas.forEach(loc => {
+    const fila = document.querySelector(`#tbody-instrucciones tr[data-loc="${loc}"]`);
+    if (fila) {
+      fila.classList.add("fila-optimizada");
+      fila.title = "Eliminada por la Fase 6 (Optimización)";
+    }
+  });
+}
