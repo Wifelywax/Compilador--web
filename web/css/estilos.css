@@ -646,3 +646,51 @@ tr.fila-seleccionada .btn-fila { opacity: 1; }
 .fila-optimizada .celda-input {
   text-decoration: line-through;
 }
+
+/* ===== FASE 8: CONTROLES MÁQUINA VIRTUAL (Tarea 10) ===== */
+.panel-controles-vm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  background: var(--bg-barra);
+  border: 1px solid var(--borde);
+  border-radius: 5px;
+  padding: 10px;
+}
+
+.campo-entradas {
+  flex: 1;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.campo-entradas label {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--texto-suave);
+}
+
+.input-vm {
+  background: #0d0714;
+  border: 1px solid var(--borde);
+  border-radius: 4px;
+  padding: 6px 8px;
+  color: var(--texto);
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  outline: none;
+}
+.input-vm:focus { border-color: var(--acento); }
+
+.check-vm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--texto);
+  padding-bottom: 6px;
+  cursor: pointer;
+}

@@ -18,11 +18,17 @@ const resultadosFases = {
   sintactico: null,
   semantico: null,
   intermedio: null,
-  optimizacion: null
+  optimizacion: null,
+  objeto: null,
+  ejecucion: null
 };
 
 let afdPasoActual = -1;
 let afdTimer = null;
+
+// Preferencias de ejecución (Fase 8)
+let entradasUsuario = "3, 4, -6, 8";
+let usarOptimizado = true;
 
 function escaparHtml(texto) {
   return String(texto)
@@ -72,13 +78,8 @@ function renderizarContenidoFase() {
   if (faseActiva === "semantico")        { renderizarFaseSemantico(contenedor, fase); return; }
   if (faseActiva === "intermedio")       { renderizarFaseIntermedio(contenedor, fase); return; }
   if (faseActiva === "optimizacion")     { renderizarFaseOptimizacion(contenedor, fase); return; }
-
-  contenedor.innerHTML = `
-    <h2 class="titulo-fase" style="color: ${fase.color};">
-      Fase ${fase.num}: ${fase.nombre.replace(/^\d+\.\s*/, "")}
-    </h2>
-    <p class="placeholder">Panel listo. Se conectará al backend en su tarea correspondiente.</p>
-  `;
+  if (faseActiva === "objeto")           { renderizarFaseObjeto(contenedor, fase); return; }
+  if (faseActiva === "ejecucion")        { renderizarFaseEjecucion(contenedor, fase); return; }
 }
 
 // ---------- FASE 1: PREPROCESAMIENTO ----------
@@ -321,45 +322,19 @@ function renderizarFaseIntermedio(contenedor, fase) {
 function renderizarFaseOptimizacion(contenedor, fase) {
   const datos = resultadosFases.optimizacion;
   if (!datos) {
-    contenedor.innerHTML = `<h2 class="titulo-fase" style="color: ${fase.color};">Fase 6: Optimización</h2><p class="placeholder">Presiona <strong>Compilar</strong> para ejecutar el análisis de flujo (código inalcanzable y asignaciones muertas).</p>`;
+    contenedor.innerHTML = `<h2 class="titulo-fase" style="color: ${fase.color};">Fase 6: Optimización</h2><p class="placeholder">Presiona <strong>Compilar</strong> para ejecutar el análisis de flujo.</p>`;
     return;
   }
-
   const est = datos.estadisticas;
   const setElim = new Set(datos.localidades_eliminadas);
   const reduccion = est.antes ? Math.round((est.eliminadas / est.antes) * 100) : 0;
 
   const motivosHtml = datos.eliminadas.length
-    ? `<div class="caja-codigo" style="margin-bottom: 10px;">
-        <div class="cabecera-caja">CAMBIOS REALIZADOS Y MOTIVO (${datos.eliminadas.length})</div>
-        <div class="lista-motivos">
-          ${datos.eliminadas.map(e => `
-            <div class="item-motivo">
-              <span class="badge-token tok-error">Loc ${e.localidad}</span>
-              <span class="badge-token tok-signo">${escaparHtml(e.tipo)}</span>
-              <code>${escaparHtml(e.tac)}</code>
-              <div class="texto-motivo">${escaparHtml(e.motivo)}</div>
-            </div>
-          `).join("")}
-        </div>
-      </div>`
+    ? `<div class="caja-codigo" style="margin-bottom: 10px;"><div class="cabecera-caja">CAMBIOS REALIZADOS Y MOTIVO (${datos.eliminadas.length})</div><div class="lista-motivos">${datos.eliminadas.map(e => `<div class="item-motivo"><span class="badge-token tok-error">Loc ${e.localidad}</span> <span class="badge-token tok-signo">${escaparHtml(e.tipo)}</span> <code>${escaparHtml(e.tac)}</code><div class="texto-motivo">${escaparHtml(e.motivo)}</div></div>`).join("")}</div></div>`
     : `<div class="caja-ok">No se encontraron instrucciones muertas ni código inalcanzable. El programa ya estaba óptimo.</div>`;
 
-  const filasAntes = datos.antes.map(c => `
-    <tr class="${setElim.has(c.localidad) ? "fila-eliminada" : ""}">
-      <td><strong>${c.localidad}</strong></td>
-      <td>${c.operador}</td>
-      <td style="text-align:left; padding-left:6px;"><code>${escaparHtml(c.tac)}</code></td>
-    </tr>
-  `).join("");
-
-  const filasDespues = datos.despues.map(c => `
-    <tr>
-      <td><strong>${c.localidad}</strong></td>
-      <td>${c.operador}</td>
-      <td style="text-align:left; padding-left:6px; color:#bbf7d0;"><code>${escaparHtml(c.tac)}</code></td>
-    </tr>
-  `).join("");
+  const filasAntes = datos.antes.map(c => `<tr class="${setElim.has(c.localidad) ? "fila-eliminada" : ""}"><td><strong>${c.localidad}</strong></td><td>${c.operador}</td><td style="text-align:left; padding-left:6px;"><code>${escaparHtml(c.tac)}</code></td></tr>`).join("");
+  const filasDespues = datos.despues.map(c => `<tr><td><strong>${c.localidad}</strong></td><td>${c.operador}</td><td style="text-align:left; padding-left:6px; color:#bbf7d0;"><code>${escaparHtml(c.tac)}</code></td></tr>`).join("");
 
   contenedor.innerHTML = `
     <h2 class="titulo-fase" style="color: ${fase.color};">Fase 6: Optimización (Análisis de Flujo)</h2>
@@ -369,33 +344,172 @@ function renderizarFaseOptimizacion(contenedor, fase) {
       <div class="metrica"><span>Eliminadas</span><strong style="color:#f0abfc">${est.eliminadas}</strong></div>
       <div class="metrica"><span>Reducción</span><strong>${reduccion}%</strong></div>
     </div>
-
     ${motivosHtml}
-
     <div class="comparador-doble">
-      <div class="caja-codigo">
-        <div class="cabecera-caja">ANTES (${est.antes} cuádruplas)</div>
-        <div class="scroll-tabla" style="max-height: 250px;">
-          <table class="tabla-fase">
-            <thead><tr><th>Loc</th><th>Op</th><th>Instrucción</th></tr></thead>
-            <tbody>${filasAntes}</tbody>
-          </table>
-        </div>
-      </div>
-      <div class="caja-codigo">
-        <div class="cabecera-caja">DESPUÉS (${est.despues} cuádruplas)</div>
-        <div class="scroll-tabla" style="max-height: 250px;">
-          <table class="tabla-fase">
-            <thead><tr><th>Loc</th><th>Op</th><th>Instrucción</th></tr></thead>
-            <tbody>${filasDespues}</tbody>
-          </table>
-        </div>
+      <div class="caja-codigo"><div class="cabecera-caja">ANTES (${est.antes} cuádruplas)</div><div class="scroll-tabla" style="max-height: 250px;"><table class="tabla-fase"><thead><tr><th>Loc</th><th>Op</th><th>Instrucción</th></tr></thead><tbody>${filasAntes}</tbody></table></div></div>
+      <div class="caja-codigo"><div class="cabecera-caja">DESPUÉS (${est.despues} cuádruplas)</div><div class="scroll-tabla" style="max-height: 250px;"><table class="tabla-fase"><thead><tr><th>Loc</th><th>Op</th><th>Instrucción</th></tr></thead><tbody>${filasDespues}</tbody></table></div></div>
+    </div>
+  `;
+}
+
+// ---------- FASE 7: CÓDIGO OBJETO (ENSAMBLADOR PROPIO) ----------
+
+function renderizarFaseObjeto(contenedor, fase) {
+  const datos = resultadosFases.objeto;
+  if (!datos) {
+    contenedor.innerHTML = `<h2 class="titulo-fase" style="color: ${fase.color};">Fase 7: Código Objeto (Ensamblador)</h2><p class="placeholder">Presiona <strong>Compilar</strong> para generar el código ensamblador de nuestra máquina virtual.</p>`;
+    return;
+  }
+
+  const filas = datos.instrucciones.map(i => `
+    <tr>
+      <td><code>PC ${String(i.pc).padStart(2, "0")}</code></td>
+      <td><strong>${i.localidad}</strong></td>
+      <td><span class="badge-token tok-localidad">${i.mnemonico}</span></td>
+      <td style="text-align:left; padding-left:8px; color:#99f6e4;"><code>${escaparHtml(i.asm)}</code></td>
+    </tr>
+  `).join("");
+
+  contenedor.innerHTML = `
+    <h2 class="titulo-fase" style="color: ${fase.color};">Fase 7: Código Objeto (Ensamblador Propio)</h2>
+    <div class="tarjetas-metricas">
+      <div class="metrica"><span>Instrucciones objeto</span><strong>${datos.total}</strong></div>
+      <div class="metrica"><span>Origen</span><strong>${datos.optimizado ? "Optimizado" : "Sin optimizar"}</strong></div>
+    </div>
+    <div class="caja-codigo">
+      <div class="cabecera-caja">CÓDIGO ENSAMBLADOR GENERADO (con localidad de origen)</div>
+      <div class="scroll-tabla" style="max-height: 390px;">
+        <table class="tabla-fase">
+          <thead><tr><th>PC</th><th>Loc origen</th><th>Mnemónico</th><th>Instrucción ensamblador</th></tr></thead>
+          <tbody>${filas}</tbody>
+        </table>
       </div>
     </div>
   `;
 }
 
-// ---------- PIPELINE DE COMPILACIÓN ----------
+// ---------- FASE 8: EJECUCIÓN (MÁQUINA VIRTUAL) ----------
+
+function renderizarFaseEjecucion(contenedor, fase) {
+  const datos = resultadosFases.ejecucion;
+
+  let resultadoHtml = `<p class="placeholder" style="margin-top:10px;">Ingresa los datos de entrada (ej. <code>3, 4, -6, 8</code>) y presiona <strong>Ejecutar VM</strong>.</p>`;
+
+  if (datos) {
+    const erroresHtml = datos.errores.length
+      ? `<div class="caja-errores">${datos.errores.map(e => `<div>• <strong>[Loc ${escaparHtml(e.localidad)}]</strong> ${escaparHtml(e.mensaje)}</div>`).join("")}</div>`
+      : "";
+
+    const salidasTexto = datos.salidas.length ? datos.salidas.join(", ") : "(sin salidas)";
+    const filasMem = Object.entries(datos.memoria).map(([loc, val]) => `
+      <tr><td><strong>${loc}</strong></td><td><code>${val}</code></td></tr>
+    `).join("");
+
+    const filasTraza = datos.pasos.map(p => `
+      <tr>
+        <td>${p.paso}</td>
+        <td><strong>${p.localidad}</strong></td>
+        <td style="text-align:left; padding-left:6px;"><code>${escaparHtml(p.asm)}</code></td>
+        <td>${p.celda_modificada ? `M[${p.celda_modificada}] = <strong>${p.valor_nuevo}</strong>` : (p.salida !== null ? `Imprime <strong>${p.salida}</strong>` : (p.salto ? "Salta" : "—"))}</td>
+      </tr>
+    `).join("");
+
+    resultadoHtml = `
+      <div class="tarjetas-metricas" style="margin-top:10px;">
+        <div class="metrica"><span>Salida (Pantalla)</span><strong style="color:var(--verde-ok)">${escaparHtml(salidasTexto)}</strong></div>
+        <div class="metrica"><span>Pasos ejecutados</span><strong>${datos.total_pasos}</strong></div>
+        <div class="metrica"><span>Modo</span><strong>${datos.optimizado ? "Optimizado" : "Sin optimizar"}</strong></div>
+      </div>
+      ${erroresHtml}
+      <div class="comparador-doble">
+        <div class="caja-codigo">
+          <div class="cabecera-caja">TRAZA DE EJECUCIÓN (${datos.total_pasos} pasos)</div>
+          <div class="scroll-tabla" style="max-height: 260px;">
+            <table class="tabla-fase">
+              <thead><tr><th>Paso</th><th>Loc</th><th>Instrucción</th><th>Efecto</th></tr></thead>
+              <tbody>${filasTraza}</tbody>
+            </table>
+          </div>
+        </div>
+        <div class="caja-codigo">
+          <div class="cabecera-caja">MEMORIA FINAL (DATOS)</div>
+          <div class="scroll-tabla" style="max-height: 260px;">
+            <table class="tabla-fase">
+              <thead><tr><th>Loc</th><th>Valor final</th></tr></thead>
+              <tbody>${filasMem}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  contenedor.innerHTML = `
+    <h2 class="titulo-fase" style="color: ${fase.color};">Fase 8: Ejecución (Máquina Virtual Propia)</h2>
+    <div class="panel-controles-vm">
+      <div class="campo-entradas">
+        <label for="input-entradas-vm">Entradas de teclado (separadas por coma o espacio):</label>
+        <input id="input-entradas-vm" type="text" class="input-vm" value="${escaparHtml(entradasUsuario)}" placeholder="Ej: 3, 4, -6, 8">
+      </div>
+      <label class="check-vm">
+        <input id="chk-optimizado" type="checkbox" ${usarOptimizado ? "checked" : ""}>
+        Usar código optimizado
+      </label>
+      <button id="btn-ejecutar-vm" class="btn btn-primario">▶ Ejecutar VM</button>
+    </div>
+    ${resultadoHtml}
+  `;
+
+  document.getElementById("input-entradas-vm").addEventListener("input", (e) => {
+    entradasUsuario = e.target.value;
+  });
+  document.getElementById("chk-optimizado").addEventListener("change", (e) => {
+    usarOptimizado = e.target.checked;
+  });
+  document.getElementById("btn-ejecutar-vm").addEventListener("click", ejecutarMaquinaVirtual);
+}
+
+async function ejecutarMaquinaVirtual() {
+  if (typeof materializarFantasmas === "function") materializarFantasmas();
+  const fuente = typeof generarCodigoFuente === "function" ? generarCodigoFuente() : "";
+  const optParam = usarOptimizado ? "1" : "0";
+  const entParam = encodeURIComponent(entradasUsuario);
+
+  escribirConsola(`Ejecutando Máquina Virtual (${usarOptimizado ? "optimizado" : "sin optimizar"}) con entradas [${entradasUsuario}]...`, "info");
+
+  try {
+    // Actualizamos también Fase 7 según el modo elegido
+    const rObj = await fetch(`/api/generar-objeto?optimizado=${optParam}`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      body: fuente
+    });
+    const dObj = await rObj.json();
+    if (dObj.ok) resultadosFases.objeto = dObj;
+
+    const rEj = await fetch(`/api/ejecutar?entradas=${entParam}&optimizado=${optParam}`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      body: fuente
+    });
+    const dEj = await rEj.json();
+    resultadosFases.ejecucion = dEj;
+
+    if (!dEj.ok) {
+      dEj.errores.forEach(e => escribirConsola(`Error en ejecución [Loc ${e.localidad}]: ${e.mensaje}`, "error"));
+    } else {
+      escribirConsola(
+        `Ejecución OK (${dEj.total_pasos} pasos, ${dEj.optimizado ? "optimizado" : "sin optimizar"}). Salida: [${dEj.salidas.join(", ")}]`,
+        "ok"
+      );
+    }
+    renderizarContenidoFase();
+  } catch (err) {
+    escribirConsola("Error de conexión al ejecutar la Máquina Virtual.", "error");
+  }
+}
+
+// ---------- PIPELINE DE COMPILACIÓN (FASES 1 A 7) ----------
 
 async function compilarTodo() {
   detenerAnimacionAFD();
@@ -408,6 +522,8 @@ async function compilarTodo() {
   resultadosFases.semantico = null;
   resultadosFases.intermedio = null;
   resultadosFases.optimizacion = null;
+  resultadosFases.objeto = null;
+  resultadosFases.ejecucion = null;
 
   const fuente = typeof generarCodigoFuente === "function" ? generarCodigoFuente() : "";
   escribirConsola("Iniciando compilación...", "info");
@@ -470,13 +586,19 @@ async function compilarTodo() {
     const d6 = await r6.json();
     resultadosFases.optimizacion = d6;
     if (!d6.ok) { escribirConsola("Compilación detenida en Fase 6 (Optimización).", "error"); seleccionarFase("optimizacion"); return; }
-    if (typeof marcarOptimizadasEnEditor === "function") {
-      marcarOptimizadasEnEditor(d6.localidades_eliminadas);
-    }
-    escribirConsola(
-      `Fase 6 (Optimización) OK: ${d6.estadisticas.antes} → ${d6.estadisticas.despues} cuádruplas (${d6.estadisticas.eliminadas} eliminadas).`,
-      "ok"
-    );
+    if (typeof marcarOptimizadasEnEditor === "function") marcarOptimizadasEnEditor(d6.localidades_eliminadas);
+    escribirConsola(`Fase 6 (Optimización) OK: ${d6.estadisticas.antes} → ${d6.estadisticas.despues} cuádruplas.`, "ok");
+
+    // Fase 7: Código Objeto
+    const r7 = await fetch(`/api/generar-objeto?optimizado=${usarOptimizado ? "1" : "0"}`, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain; charset=utf-8" },
+      body: fuente
+    });
+    const d7 = await r7.json();
+    resultadosFases.objeto = d7;
+    if (!d7.ok) { escribirConsola("Compilación detenida en Fase 7 (Objeto).", "error"); seleccionarFase("objeto"); return; }
+    escribirConsola(`Fase 7 (Código Objeto) OK: ${d7.total} instrucciones ensamblador listas para ejecutar.`, "ok");
 
     renderizarContenidoFase();
   } catch (err) {
